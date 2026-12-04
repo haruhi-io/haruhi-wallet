@@ -1,0 +1,31 @@
+# Runs the wallet's tests on GitHub's machines, so the result does not rest on the author's word.
+# The public-vectors step downloads NIST's ACVP and Project Wycheproof ML-DSA-65 cases from fixed
+# commits, checks their SHA-256, and runs every case against mldsa65.js.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the Python wallet
+        run: pip install .
+      - name: Python tests, and mldsa65.js against OpenSSL
+        run: python -m unittest discover -s tests -t . -v
+      - name: mldsa65.js against NIST ACVP and Wycheproof
+        run: node tests/public_vectors.cjs

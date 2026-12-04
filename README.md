@@ -98,6 +98,11 @@ It downloads the six vector files (about 17 MB) from fixed commits of NIST's
 and Wycheproof's repositories, checks each against a SHA-256 written in the
 script, runs every case, and prints the counts and `PASSED: every case`.
 
+The same command, and the Python tests, run on GitHub's machines on every push
+([`.github/workflows/tests.yml`](.github/workflows/tests.yml)). The logs are
+public under the repository's
+[Actions tab](https://github.com/haruhi-io/haruhi-wallet/actions/workflows/tests.yml).
+
 ### What has not been done
 
 It has not had an independent security audit. JavaScript cannot promise
