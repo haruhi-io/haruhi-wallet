@@ -88,15 +88,61 @@ How it is checked:
 
 ### Check it yourself
 
-You do not have to take the numbers above on trust. With Node 18 or newer:
+You do not have to take the numbers above on trust. The check is one file,
+[`tests/public_vectors.cjs`](tests/public_vectors.cjs), and needs only
+[Node.js](https://nodejs.org) 18 or newer. Nothing else is installed.
 
-```bash
-node tests/public_vectors.cjs
-```
+1. Get the code:
 
-It downloads the six vector files (about 17 MB) from fixed commits of NIST's
-and Wycheproof's repositories, checks each against a SHA-256 written in the
-script, runs every case, and prints the counts and `PASSED: every case`.
+   ```bash
+   git clone https://github.com/haruhi-io/haruhi-wallet
+   cd haruhi-wallet
+   ```
+
+2. Run the check:
+
+   ```bash
+   node tests/public_vectors.cjs
+   ```
+
+   It downloads six test files (about 17 MB) into your temp folder, from fixed
+   commits of [NIST's](https://github.com/usnistgov/ACVP-Server) and
+   [Wycheproof's](https://github.com/C2SP/wycheproof) repositories, and refuses
+   any file whose SHA-256 differs from the one written in the script. To keep
+   the files somewhere else, or to run offline with files you fetched
+   yourself, give a folder: `node tests/public_vectors.cjs path/to/folder`.
+
+3. Read the result. It takes under a minute and ends like this:
+
+   ```text
+   {
+     "nist_acvp": {
+       "key_generation": 25,
+       "signatures_matched": 90,
+       "valid_accepted": 9,
+       "invalid_refused": 36,
+       "skipped_prehash": 45
+     },
+     "wycheproof": {
+       "valid_accepted": 79,
+       "invalid_refused": 131,
+       "signatures_matched": 174,
+       "bad_keys_or_contexts_refused": 9
+     },
+     "failures": []
+   }
+   PASSED: every case
+   ```
+
+   Any failed case is listed under `failures`, the last line reads `FAILED`,
+   and the exit code is 1. If your counts differ from these, or anything
+   fails, please open an issue.
+
+What this shows: for every public ML-DSA-65 case, the wallet's code produces
+exactly the keys and signatures the standard requires, accepts the valid
+signatures, and refuses the invalid ones. To confirm the HTML wallet runs this
+same code, compare `mldsa65.js` with the `<script id="mldsa">` block in
+`haruhi-wallet.html`; `tests/test_mldsa_js.py` fails if they differ.
 
 The same command, and the Python tests, run on GitHub's machines on every push
 ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)). The logs are
