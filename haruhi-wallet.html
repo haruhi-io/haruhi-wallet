@@ -83,7 +83,7 @@ ol.steps li { margin: 4px 0; }
 <body>
 <main>
   <header>
-    <h1>Haruhi Wallet <span class="mono" style="font-size:13px;color:var(--muted)">v0.1.0</span></h1>
+    <h1>Haruhi Wallet <span class="mono" style="font-size:13px;color:var(--muted)">v0.2.0</span></h1>
     <p>Offline seed phrase, address and transfer signer for Haruhi (HRH). One file, no network, no installs.</p>
   </header>
 
@@ -223,10 +223,10 @@ ol.steps li { margin: 4px 0; }
       <h2>Derivation</h2>
       <table><tbody>
         <tr><th>Seed phrase</th><td>BIP-39, English word list, empty passphrase</td></tr>
-        <tr><th>Keys</th><td>Ed25519, SLIP-0010 derivation (all steps hardened)</td></tr>
+        <tr><th>Keys</th><td>ML-DSA-65 (FIPS 204), a post-quantum signature scheme. The key's 32-byte seed is SHA-256(<code>haruhi-ml-dsa-65-v1|</code> ‖ the SLIP-0010 key of the path, all steps hardened). Public key 1,952 bytes, signature 3,309 bytes</td></tr>
         <tr><th>Path</th><td><code>m/44'/1031'/&lt;account&gt;'</code> mainnet (SLIP-0044 coin type 1031), <code>m/44'/1'/&lt;account&gt;'</code> testnet</td></tr>
-        <tr><th>Address</th><td>bech32 (BIP-173), witness version 0, program = first 20 bytes of SHA-256(public key); prefix <code>haruhi</code> mainnet, <code>testhrh</code> testnet</td></tr>
-        <tr><th>Transfer</th><td>Ed25519 signature over the canonical JSON (sorted keys, no spaces) of <code>atoms, created_at, fee_atoms, from_address, nonce, public_key_hex, to_address</code>; txid = SHA-256(payload ‖ signature)</td></tr>
+        <tr><th>Address</th><td>bech32m (BIP-350), version 1, program = the 32 bytes of SHA-256(public key); prefix <code>haruhi</code> mainnet, <code>testhrh</code> testnet</td></tr>
+        <tr><th>Transfer</th><td>ML-DSA-65 signature (hedged, empty context) over the canonical JSON (sorted keys, no spaces) of <code>atoms, created_at, fee_atoms, from_address, nonce, public_key_hex, to_address</code>; txid = SHA-256(payload ‖ signature)</td></tr>
       </tbody></table>
     </div>
     <div class="panel">
@@ -256,11 +256,11 @@ ol.steps li { margin: 4px 0; }
     <ol class="words" id="paper-words"></ol>
     <h2 style="font-size:13pt">Receiving addresses</h2>
     <table><thead><tr><th>Path</th><th>Address</th></tr></thead><tbody id="paper-addr"></tbody></table>
-    <p style="font-size:10pt;margin-top:14pt">Derivation: BIP-39 (no passphrase) → SLIP-0010 Ed25519 → path shown. Restore with the Haruhi Wallet (haruhi-wallet.html or <code>haruhi-wallet restore</code>). Anyone holding these words can spend the coins.</p>
+    <p style="font-size:10pt;margin-top:14pt">Derivation: BIP-39 (no passphrase) → SLIP-0010 → ML-DSA-65 at the path shown. Restore with the Haruhi Wallet (haruhi-wallet.html or <code>haruhi-wallet restore</code>). Anyone holding these words can spend the coins.</p>
   </div>
 </main>
 
-<script type="application/json" id="vectors">{"mnemonic":"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about","passphrase":"","accounts":[{"network":"mainnet","path":"m/44'/1031'/0'","private_key_hex":"e19c5f50e599d412a4d116f4709f18bf9f8714a2fe5b9dfb67ed919ea2ad0271","public_key_hex":"7a77356f2b881ab4c55d3b109d75ea8c9a3f9cabf2c6ed3abf3906f898d8d848","address":"haruhi1qehl7hqvxyn32q7ks3nw4kgf9zm32cp3vl5946j"},{"network":"mainnet","path":"m/44'/1031'/1'","private_key_hex":"c4ae066becade3cb8fd4b87cba649ed6b84768b13ddbaa040ed0e3336945172c","public_key_hex":"8b153470e18fe3d60437364f64de459eec62cf06752fb9cd5810cf56ec2e6559","address":"haruhi1qa7hn9ndz9ztk0z0cl9rxw6caszx8xjst9tspma"},{"network":"testnet","path":"m/44'/1'/0'","public_key_hex":"a90eb13b090b4d4c31ae87d864c0cd8db25216c90c1ce6fbfd04ddcdc1aa110c","address":"testhrh1qfd6fmfa6ykka7qtqrmsk6wm0rmkfvqlan9z6ph"}],"transfer":{"network":"mainnet","from_path":"m/44'/1031'/0'","from_address":"haruhi1qehl7hqvxyn32q7ks3nw4kgf9zm32cp3vl5946j","to_address":"haruhi1qa7hn9ndz9ztk0z0cl9rxw6caszx8xjst9tspma","atoms":150000000,"fee_atoms":1000,"nonce":0,"created_at":1763500000.125,"signing_payload":"{\"atoms\":150000000,\"created_at\":1763500000.125,\"fee_atoms\":1000,\"from_address\":\"haruhi1qehl7hqvxyn32q7ks3nw4kgf9zm32cp3vl5946j\",\"nonce\":0,\"public_key_hex\":\"7a77356f2b881ab4c55d3b109d75ea8c9a3f9cabf2c6ed3abf3906f898d8d848\",\"to_address\":\"haruhi1qa7hn9ndz9ztk0z0cl9rxw6caszx8xjst9tspma\"}","signature_hex":"e0022503f7930ff4faf7c357c5e95d037068e1d135eef91b2e8ed6af50de9127727c4ac518ef29427cccbb548476b57a7021f0657509417ade846932c9029c07","txid":"0728b3607840c9dfa74f3c73ff91740a271bd80153d007c0523a541fa846000e"}}</script>
+<script type="application/json" id="vectors">{"mnemonic":"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about","passphrase":"","ml_dsa_65":{"seed_hex":"0000000000000000000000000000000000000000000000000000000000000000","public_key_sha256":"085ba380ff386dd52e42349c6eb88489d6058ea541a4e3fb0dce9a3fd1f7a911","message_hex":"686172756869","deterministic_signature_sha256":"a978c9fac642d24a5f802956c2224d0baeb9064299ea414a434495711c01b8a5"},"accounts":[{"network":"mainnet","path":"m/44'/1031'/0'","private_key_hex":"8b539ebd365bbd60641f81118beeaa848b0f4c255c6f3c2bf8f4999694f11ac9","public_key_sha256":"d2cf040efe00215f3eb1ea0ee02cf7c9d54d22d35e84b0bc5362a260ccdc578d","address":"haruhi1p6t8sgrh7qqs47043ag8wqt8he8256gknt6ztp0znv23xpnxu27xswvew08"},{"network":"mainnet","path":"m/44'/1031'/1'","private_key_hex":"fd1aee852fefc3d45b04ac2e0a5c8c54a0eb381a7f425449727461019b0721c6","public_key_sha256":"3143fe0584c7ebf3a5389e46d2096304a7674bc12b98b3094efdb89b31b9da0e","address":"haruhi1px9plupvycl4l8ffcnerdyztrqjnkwj7p9wvtxz2wlkufkvdemg8qjvwgyn"},{"network":"testnet","path":"m/44'/1'/0'","public_key_sha256":"cf623ea3c2cde00bada5da5af9c1a9690078345c6816f469be77f37a5aff583f","address":"testhrh1pea3rag7zehsqhtd9mfd0nsdfdyq8sdzudqt0g6d7wleh5khltqls2gjrf7"}],"transfer":{"network":"mainnet","from_path":"m/44'/1031'/0'","from_address":"haruhi1p6t8sgrh7qqs47043ag8wqt8he8256gknt6ztp0znv23xpnxu27xswvew08","to_address":"haruhi1px9plupvycl4l8ffcnerdyztrqjnkwj7p9wvtxz2wlkufkvdemg8qjvwgyn","atoms":150000000,"fee_atoms":1000,"nonce":0,"created_at":1763500000.125,"signing_payload_sha256":"e19d6a4b06fb17bd1e73fb2b97b2fbab628f602a25d9c68eb2f981c22873bfa2","signature_hex":"d2ce91e06bc83697fb89472b978d375edd04b786083413f688808093454f9da70bcddc69dc3e553dca885660aa21ddaade9ed552f2c29f891324ac8a9cbc73fed92c8feab871839151a669b638a5043d53c9e32bb276d0b0639fc4fcad992fd6c5996f55ac2fd9cd5bee71adc236a6d8092a7c85a628babf033d605d1792dcb960edaf06f3f5ad594af90b5e04763662f8698943e9d9a68290c5a54c425176c166891122c218c557238d3fe64c18779ad21af3ad6ea438c2a14238d796f12fa82b5dee030989a77bf0a45b3e36c5db1623fd09a17d3db06ab25157d05130c8524e9a43ff713c72c492597131a9f4a374beaa56106e607f1c421bb33bba5aca06ad2c2bf3a41524f6cc5451dd7b08c56061c3c16a2c8889989eb20bac1e759754de1ba72f0e8c6ade3fd7b47865928f595303f9c907f27c72524b55924764a159faf782301583cfbb9cc63afe12044ced873671f34b5f18526a6e63b0ff5ac4f7cf9516f90a334434957f459c4c14d302f9d4211b20fe67a2d42e598670ab553e712df4e4bffa0d75a43356faccd94c5b86cbf014824a74b7e3ef44fd37681dbd743f92f7f147be30394444d44eb8125c917f04244a9245c9e80bee9672063ab466f313c41c57fa8a395a98b32ea5bea5cb597ac788f37df9c602a6afdc01e352b972e92e0368099bdfeae7d76e49ba21c5716aa011a6c252c0cdab083a11a772e385f34cb4541f4a127f2261a93059836db08be786c7900d5e4e61c73ce1817fba908f30fc88a8c19a9f75e5375122f30a632fc1af7fc82e33e97d0a1d0934e5d06286441a6e445a52af81c694d3920e4e59444f76c8a101096262ef2bfb6ce0655304c1d3e340e3159bcd69448f090d2b589127c45a8e1b286f1ab75aabc6e99382bc241aaffa9244c1bd24b9c522bafce42b708ea2b07f164175c7d61b92b44a332692761e8f684e5a91f93e7e93db31ab3b9056a6e02b00a9469636599fc5be369ef8e2ff2d8ac73c0549b90b6feddc15797b28505821425fd0a0418ecb190d788a30a01b51ec0dbf79c4efe5c5e8b63a538ad0d360f6fc22c0e159e8f0f3ab496444f169072e30fdda02ee7512d0385f6b18b492d9dc515f4fc5f55ac118ecc0d6f280c284b8af767ce0583913a6862d80c77fa957249b55030c9dcd36fa85bccb27c16a08722b808cfc6f0c1ea9067b6bfc4f532965ff09cb9133b372912b8d551fa7cd28905dbfeeff541dd34f2397cd26d2d4c6695332310fabf129e402011d31b9128b9ee6d1799f0e67d350690326d2bb9553a84f113f5029af7a1ff4fb2a24254041dd1a7166663dba58a1587e326041d6371fe33e2d1432f45d9e197fe8b37287a9e0773a67685f34f6b16d69a05464300b93ab5946808b7384bc044b1cb5b04b80c057feb699a6d81b55cefd5966458a27d23dc3630bab54d6e7a30b9af4733a72bf13c15e05deca2d728e8dfc76e09ab89589a88dde97b989e1f201acdc5b632da893c2261944b7142dea35910f63a3051e368e77a787ee5b5c020129cb701882864d326f76979ad5f9d9d316936733f68a7f8fa2f94d522ee130e2c7b0f127a91f45fd42e2aacb840410b295e5c625e076e928fbe7520a7263baf0a970b2d9e2143a9cbb1aaebfae958a6051d91085dc552d6c9a8a9715a1b35d8550b01deac3d0d7935a9fb52832dabcb5615832fe513411b50b92fde8ea87921a19374b06d970d60b7df08ff1506ba38a5623862c2bb157a212035937b03abaf0904602b0f74a54441be866739c898b1dae57f996f702ba41bc12dbffef276d157afaa9a7e19a1b4f0f454212913f1186c60b28849eb0ec2625a924947d8307208372db753f947366a9546ccd61ff899bb56ab945af354da9ae89e698ee0f504e5ceaa3d34fd1ca017df0d6e398dfb40d65e03bfd0aeb0c1c9721c3e77d72a0b0be78e37804fa9ec3acc2698b730c1cf837569024213f55fc9c62f1d71e62fd5ebd1303623b81e3b5cea74bb01663ee633a170beb8880c9060e59d81a19e0b73233a48eb575b142b7de8ceb7b1e2f204756e03e93fc85ace11397f670f3dee5699f059a88b5878807666170043fcc556bec30c63b6420632593ce040bd56b9e061fbf4675c94887ab9fe26c483782ae651529024d5b36e5606c21bb969206e03eacfabcbc83aa6cfc6e35fecae19908170ccbac5e8a1a7fbc193503e2e46b71b0a6b81dd83da530174c2807e1c969f974a5bfece3a6ea76023ab8929992c0007a94c021063034883b7a0459a1f475ce04d6c4a5ee0d80284abae3883ed14e3d4bb0ecaf39ae619c070e88b49c7cc9898a1181fa3c5341789c81a97172040d6bcca7313cfdf360280e016114b701559ab6ab8ebd5bec8a044e3e36156de951d9e36265c47b73500333ef1a2269554f4d531cefecae4cedb2f288eab713a6e83364f962a7fcfef80eb0d15b5beeb2b5c42607181fae8eab9b65fb08557bf9d2d2a9621f8dfcf69879e77bbe3f1273f79f73454823382e4445d5dbf64468be01ea81761614209797194bfff28d9892637d1a8c4f73efa5d5d0be14b03673d09d2aa3c93879fc1c141aad1df33b6222a4f20de335df12b95e54eb145b6d824ae3c15e5b5221ccefec7cb76a0c72492fc63eb192b14a37f3313e9aa8170393b8dcb1913168c391c59eb69535f8c286050fb4ebb77a9ebf8aadd77b54323071b9e1e1a7afa209f7b56989b27040767177614d16cf21dd19b19f3a2b88ff3d965ffd11c1813ef4fe0b28e36a9ad46ddccc11ab69175281b7d79f3c0b2f7f05d1ddcdb089915f301bb0d767455551088bc927c721995731b86b8582549792e828b2ae254ed9f217113a1f4e64e1ec006350a2c5fec97c6589168d8d05c244ae860b21b9ace8d6d67fe9ed1b5062109d5b26cea1b98d01fd5202173c618af6ae8534c006c4ba2bd4d7a742fd3d05097d5265d7e5609b0aca2e8d78bfbef3f47204b7137806b3df72a6f729e5c99eed0c51baa769df6f4a5dc61dc27839cd29171bf0f7d376597c47d08e9ffcf5d9ab0152a642d1b89bc2807f0077564fe32e7c5d7bd06224b90cea833f23542d4869a0d6bbfc2c1d7798ee4d0d6be97041513b4403d439dd2cbe07f15de6e927e4060f6829aba6d8b171199f6c6f000929662e355a050e4d8e3070d5b4f4a58cfad58aad4013c90617f6e9f4c6e46b1ae3a57ae1684ae994518baea99a25a12a0439ed4fe8da9b9bd3428f5e3694a4bf86573da11394c1f8fba6514753a7c10d73b78788e32f149612ba05f5ff210ffaaefb611fbb96c47625cf53bf8d7d1e33bf708f22bd78652bdc199785f4037056e63dd93e47529b5033129109274ca29e6070575e049cd1f1664ea553a0798896d8aded42e0755d59970becdc74791e49120bae5f7a2321c266ef59f28c5f49a7c4485080da783ea98a24b34c2609a5426a4d9691294e4bb3dc73ea65e66d954b47a25fe77d3878594bc5e2a057a10344091d0f6414ddd095c8465050b56b8d64c80db2b9de311e5448663a63533739059788f005bbc71298aa08a549b4b33d6aa3be45ac783a412d5f090390379c0e39c39b3676fed5406f302a1828fcefae728cd33b9b215ab5462b02feb2d1b2e68393dd81f3921add452831260e22d7f1b9409eab92280304234d72c852341ea843077a5dab6c006885c017eb6f646c8f763833ccad6c28adb9ca8c2103fd50837499e06cdd554544879bfbf31edf1dc12f1fadde483192f3a7778645ecec98648ecd4fe2d3fb40dcdbcf1195eefad17c88fe1594563c889a1036bf89522a9fc3bb1ba509c1ce5e6b944291276f87931e19bbb128484d8c992d91c0e84c00bb0ca9225a20c3f0f06b21d0947784753da66be2c5de342028d48299f4f858f19ca2d83cdfe0540f9b3ee2be64b8ba226598c72b992e9a8e54ab30f12e1992ac99bc6e80cd58384cc275c72f2d9a1ad2045deee634c86c6edbd0fb493fc9730dab6409d81a84f697963ade3f79f085c15f68fb0b38c98ce561afd7b23d06f53effd89d9b739b802af11be3340711a4d36288cbd3fe242bdacb3f48734b8ba48953007cd9d48a8b5504eb8740747354d490822928aba3f9faed89239239ad0ba7c9a1a4abe6666274cd9e0fbccaddbd969fa24be80a2d6faab5b592f4f6f044f58ec7d2ce0a3295ae2030f12bcfd223a2e788237ea17bd56989a7d36b6b25d04c32d5ea1f8c85a9c9629fde05d1960cdf3b61861d1efbde4fbde2f15ec2b5d598feb54e84c09ce58c763d57fc7b18754b03ad41068f4595ed32ef3034266ab58272ab9e29c850ab42f6625239abbf5650f805277dcee0931e188e378413f8054170a5593132a39d6cc038f3a0a7d63bcc19d6932199a0b5dd0f2cc70f7142f1c0b4cc2159f49f1ba65854e899b2bd593f9f0b227da0ea7f5853b1a93bae0fc76caedb339af92c64c9c8a5d6bb705cd668fbfa58689d277e2e28a4889054676fe9d2546f79bf68de1e29c95bed0067a4bfabec93fdf401b6334e0d1665426bed5312aa594ae2077701a79ffac27747e9949172b09c8d988b12020cb4710d5b57b387fb40843908a0fc5e323b465c75fb15257aa503585e6a253e86a5bacbe8fd03082d343b69dbf0f3000000000000000000000000000000000000000000000000060a0e161c1f","txid":"3366670f90e06d798589481125bf247fe94afabbb48e6da60aa940c78789eab0"}}</script>
 <script type="text/plain" id="wordlist">
 abandon
 ability
@@ -2311,6 +2311,463 @@ zero
 zone
 zoo
 </script>
+<!-- ML-DSA-65 (FIPS 204): this project's own code, mldsa65.js in the repository, embedded unchanged.
+     Browsers have no built-in ML-DSA. The self-test checks it against fixed answers each time the page opens. -->
+<script id="mldsa">
+"use strict";
+// ML-DSA-65 (FIPS 204) key generation, signing and verification, with the
+// SHAKE128 / SHAKE256 (FIPS 202) it needs. Written for the Haruhi wallet; no
+// dependencies. haruhi-wallet.html embeds this file unchanged.
+//
+// Algorithm numbers in the comments are those of FIPS 204 (August 2024).
+// Coefficients are kept as integers in [0, q). Products of two of them stay
+// below 2^46, so plain JavaScript numbers multiply them exactly.
+//
+// Not constant time: JavaScript gives no such guarantee. Use it where an
+// attacker cannot time it, which is what an offline wallet is.
+(() => {
+  const Q = 8380417;              // the modulus q
+  const N = 256;                  // coefficients per polynomial
+  const D = 13;                   // bits dropped from t
+  const K = 6, L = 5;             // matrix A is K x L
+  const ETA = 4;                  // secret coefficients lie in [-ETA, ETA]
+  const TAU = 49;                 // nonzero coefficients of the challenge
+  const BETA = TAU * ETA;         // 196
+  const OMEGA = 55;               // most hints a signature may carry
+  const GAMMA1 = 1 << 19;
+  const GAMMA2 = (Q - 1) / 32;    // 261888
+  const C_TILDE_BYTES = 48;       // lambda / 4
+  const SEED_BYTES = 32;
+  const PUBLIC_KEY_BYTES = 32 + K * 320;                           // 1952
+  const SIGNATURE_BYTES = C_TILDE_BYTES + L * 640 + OMEGA + K;     // 3309
+
+  // ------------------------------------------------------------------ Keccak-f[1600]
+  // The state is 25 lanes of 64 bits, held as 50 32-bit words: low half, then high half.
+  const RC = new Uint32Array(48);
+  [
+    "0000000000000001", "0000000000008082", "800000000000808a", "8000000080008000",
+    "000000000000808b", "0000000080000001", "8000000080008081", "8000000000008009",
+    "000000000000008a", "0000000000000088", "0000000080008009", "000000008000000a",
+    "000000008000808b", "800000000000008b", "8000000000008089", "8000000000008003",
+    "8000000000008002", "8000000000000080", "000000000000800a", "800000008000000a",
+    "8000000080008081", "8000000000008080", "0000000080000001", "8000000080008008",
+  ].forEach((h, i) => { RC[2 * i] = parseInt(h.slice(8), 16); RC[2 * i + 1] = parseInt(h.slice(0, 8), 16); });
+  const ROTATION = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 2, 14, 27, 41, 56, 8, 25, 43, 62, 18, 39, 61, 20, 44];
+  const PI_LANE = [10, 7, 11, 17, 18, 3, 5, 16, 8, 21, 24, 4, 15, 23, 19, 13, 12, 2, 20, 14, 22, 9, 6, 1];
+
+  function keccakF(s) {
+    const c = new Uint32Array(10);
+    for (let round = 0; round < 24; round++) {
+      // theta
+      for (let x = 0; x < 5; x++) {
+        c[2 * x] = s[2 * x] ^ s[2 * x + 10] ^ s[2 * x + 20] ^ s[2 * x + 30] ^ s[2 * x + 40];
+        c[2 * x + 1] = s[2 * x + 1] ^ s[2 * x + 11] ^ s[2 * x + 21] ^ s[2 * x + 31] ^ s[2 * x + 41];
+      }
+      for (let x = 0; x < 5; x++) {
+        const a = (x + 4) % 5, b = (x + 1) % 5;
+        const bl = c[2 * b], bh = c[2 * b + 1];
+        const tl = c[2 * a] ^ ((bl << 1) | (bh >>> 31));
+        const th = c[2 * a + 1] ^ ((bh << 1) | (bl >>> 31));
+        for (let y = 0; y < 25; y += 5) { s[2 * (y + x)] ^= tl; s[2 * (y + x) + 1] ^= th; }
+      }
+      // rho and pi
+      let tl = s[2], th = s[3];
+      for (let i = 0; i < 24; i++) {
+        const j = PI_LANE[i], n = ROTATION[i];
+        const nl = s[2 * j], nh = s[2 * j + 1];
+        if (n < 32) {
+          s[2 * j] = (tl << n) | (th >>> (32 - n));
+          s[2 * j + 1] = (th << n) | (tl >>> (32 - n));
+        } else {
+          const m = n - 32; // 4..30 here: no rotation in the table is 32
+          s[2 * j] = (th << m) | (tl >>> (32 - m));
+          s[2 * j + 1] = (tl << m) | (th >>> (32 - m));
+        }
+        tl = nl; th = nh;
+      }
+      // chi
+      for (let y = 0; y < 25; y += 5) {
+        for (let x = 0; x < 5; x++) { c[2 * x] = s[2 * (y + x)]; c[2 * x + 1] = s[2 * (y + x) + 1]; }
+        for (let x = 0; x < 5; x++) {
+          const b = (x + 1) % 5, d = (x + 2) % 5;
+          s[2 * (y + x)] ^= ~c[2 * b] & c[2 * d];
+          s[2 * (y + x) + 1] ^= ~c[2 * b + 1] & c[2 * d + 1];
+        }
+      }
+      // iota
+      s[0] ^= RC[2 * round]; s[1] ^= RC[2 * round + 1];
+    }
+  }
+
+  // SHAKE as a stream: absorb any number of byte arrays, then read any number of bytes.
+  // rate 168 = SHAKE128, rate 136 = SHAKE256.
+  const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+  class Shake {
+    constructor(rate) {
+      if (!LITTLE_ENDIAN) throw new Error("this ML-DSA code needs a little-endian machine");
+      this.bytes = new Uint8Array(200);
+      this.words = new Uint32Array(this.bytes.buffer);
+      this.rate = rate;
+      this.pos = 0;
+      this.reading = false;
+    }
+    absorb(data) {
+      if (this.reading) throw new Error("absorb after read");
+      for (let i = 0; i < data.length; i++) {
+        this.bytes[this.pos++] ^= data[i];
+        if (this.pos === this.rate) { keccakF(this.words); this.pos = 0; }
+      }
+      return this;
+    }
+    read(n) {
+      if (!this.reading) {
+        this.bytes[this.pos] ^= 0x1f;
+        this.bytes[this.rate - 1] ^= 0x80;
+        keccakF(this.words);
+        this.pos = 0;
+        this.reading = true;
+      }
+      const out = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        if (this.pos === this.rate) { keccakF(this.words); this.pos = 0; }
+        out[i] = this.bytes[this.pos++];
+      }
+      return out;
+    }
+  }
+  const shake128 = () => new Shake(168);
+  const shake256 = () => new Shake(136);
+
+  // ------------------------------------------------------------------ arithmetic mod q
+  const mod = (x) => { x %= Q; return x < 0 ? x + Q : x; };
+  // The representative of x in (-q/2, q/2].
+  const centered = (x) => (x > (Q - 1) / 2 ? x - Q : x);
+  const absCentered = (x) => (x > (Q - 1) / 2 ? Q - x : x);
+
+  // zetas[k] = 1753^bitreverse8(k) mod q (1753 is a 512th root of unity).
+  const ZETAS = new Int32Array(N);
+  {
+    const powers = new Int32Array(N);
+    powers[0] = 1;
+    for (let i = 1; i < N; i++) powers[i] = (powers[i - 1] * 1753) % Q;
+    for (let k = 0; k < N; k++) {
+      let r = 0;
+      for (let b = 0; b < 8; b++) r = (r << 1) | ((k >> b) & 1);
+      ZETAS[k] = powers[r];
+    }
+  }
+  const INV_256 = 8347681; // 256^-1 mod q
+
+  // Algorithm 41, in place.
+  function ntt(w) {
+    let m = 0;
+    for (let len = 128; len >= 1; len >>= 1) {
+      for (let start = 0; start < N; start += 2 * len) {
+        const z = ZETAS[++m];
+        for (let j = start; j < start + len; j++) {
+          const t = (z * w[j + len]) % Q;
+          let a = w[j] - t; if (a < 0) a += Q;
+          let b = w[j] + t; if (b >= Q) b -= Q;
+          w[j + len] = a; w[j] = b;
+        }
+      }
+    }
+    return w;
+  }
+  // Algorithm 42, in place.
+  function invNtt(w) {
+    let m = N;
+    for (let len = 1; len < N; len <<= 1) {
+      for (let start = 0; start < N; start += 2 * len) {
+        const z = Q - ZETAS[--m];
+        for (let j = start; j < start + len; j++) {
+          const t = w[j];
+          let a = t + w[j + len]; if (a >= Q) a -= Q;
+          let b = t - w[j + len]; if (b < 0) b += Q;
+          w[j] = a; w[j + len] = (z * b) % Q;
+        }
+      }
+    }
+    for (let j = 0; j < N; j++) w[j] = (INV_256 * w[j]) % Q;
+    return w;
+  }
+  const copyOf = (p) => Int32Array.from(p);
+  const nttOf = (p) => ntt(copyOf(p));
+  function addInto(acc, p) { for (let i = 0; i < N; i++) { let v = acc[i] + p[i]; if (v >= Q) v -= Q; acc[i] = v; } return acc; }
+  function subInto(acc, p) { for (let i = 0; i < N; i++) { let v = acc[i] - p[i]; if (v < 0) v += Q; acc[i] = v; } return acc; }
+  function mulPointwise(a, b) { const o = new Int32Array(N); for (let i = 0; i < N; i++) o[i] = (a[i] * b[i]) % Q; return o; }
+  // Row `row` of A (NTT form) times the vector v (NTT form), still in NTT form.
+  function rowTimes(row, v) {
+    const acc = new Int32Array(N);
+    for (let j = 0; j < L; j++) addInto(acc, mulPointwise(row[j], v[j]));
+    return acc;
+  }
+  const maxAbs = (p) => { let m = 0; for (let i = 0; i < N; i++) { const a = absCentered(p[i]); if (a > m) m = a; } return m; };
+
+  // ------------------------------------------------------------------ bit packing (little-endian bit order)
+  function packBits(values, bits) {
+    const out = new Uint8Array((values.length * bits) / 8);
+    let acc = 0, have = 0, p = 0;
+    for (let i = 0; i < values.length; i++) {
+      acc |= values[i] << have; // have < 8 and values[i] < 2^20, so this stays below 2^28
+      have += bits;
+      while (have >= 8) { out[p++] = acc & 255; acc >>>= 8; have -= 8; }
+    }
+    return out;
+  }
+  function unpackBits(bytes, offset, bits, count) {
+    const out = new Int32Array(count);
+    const mask = (1 << bits) - 1;
+    let acc = 0, have = 0, p = offset;
+    for (let i = 0; i < count; i++) {
+      while (have < bits) { acc |= bytes[p++] << have; have += 8; } // have < 20 + 8
+      out[i] = acc & mask; acc >>>= bits; have -= bits;
+    }
+    return out;
+  }
+  function concat(parts) {
+    const out = new Uint8Array(parts.reduce((n, x) => n + x.length, 0));
+    let p = 0;
+    for (const x of parts) { out.set(x, p); p += x.length; }
+    return out;
+  }
+
+  // ------------------------------------------------------------------ sampling
+  // Algorithm 30 (RejNTTPoly) with Algorithm 14: a uniform polynomial, already in NTT form.
+  function rejNttPoly(rho, s, r) {
+    const x = shake128().absorb(rho).absorb([s, r]);
+    const a = new Int32Array(N);
+    let j = 0;
+    while (j < N) {
+      const b = x.read(3);
+      const z = ((b[2] & 127) << 16) | (b[1] << 8) | b[0];
+      if (z < Q) a[j++] = z;
+    }
+    return a;
+  }
+  // Algorithm 32: the K x L matrix A, in NTT form.
+  function expandA(rho) {
+    const a = [];
+    for (let r = 0; r < K; r++) {
+      a.push([]);
+      for (let s = 0; s < L; s++) a[r].push(rejNttPoly(rho, s, r));
+    }
+    return a;
+  }
+  // Algorithm 31 (RejBoundedPoly) with Algorithm 15 for eta = 4: coefficients in [-4, 4].
+  function rejBoundedPoly(rhoPrime, r) {
+    const x = shake256().absorb(rhoPrime).absorb([r & 255, r >> 8]);
+    const a = new Int32Array(N);
+    let j = 0;
+    while (j < N) {
+      const z = x.read(1)[0];
+      const z0 = z & 15, z1 = z >> 4;
+      if (z0 < 9) a[j++] = mod(ETA - z0);
+      if (z1 < 9 && j < N) a[j++] = mod(ETA - z1);
+    }
+    return a;
+  }
+  // Algorithm 34: the mask y, coefficients in (-GAMMA1, GAMMA1].
+  function expandMask(rho2, kappa) {
+    const y = [];
+    for (let r = 0; r < L; r++) {
+      const n = kappa + r;
+      const v = shake256().absorb(rho2).absorb([n & 255, n >> 8]).read(640);
+      const p = unpackBits(v, 0, 20, N);
+      for (let i = 0; i < N; i++) p[i] = mod(GAMMA1 - p[i]);
+      y.push(p);
+    }
+    return y;
+  }
+  // Algorithm 29: the challenge, TAU coefficients of +-1 and the rest 0.
+  function sampleInBall(cTilde) {
+    const x = shake256().absorb(cTilde);
+    const signs = x.read(8);
+    const c = new Int32Array(N);
+    for (let i = N - TAU; i < N; i++) {
+      let j;
+      do { j = x.read(1)[0]; } while (j > i);
+      const k = i + TAU - N;
+      c[i] = c[j];
+      c[j] = (signs[k >> 3] >> (k & 7)) & 1 ? Q - 1 : 1;
+    }
+    return c;
+  }
+
+  // ------------------------------------------------------------------ rounding
+  // Algorithm 35: r = r1 * 2^D + r0 with r0 in (-2^(D-1), 2^(D-1)].
+  function power2Round(r) {
+    let r0 = r & ((1 << D) - 1);
+    if (r0 > 1 << (D - 1)) r0 -= 1 << D;
+    return [(r - r0) >> D, r0];
+  }
+  // Algorithm 36: r = r1 * 2*GAMMA2 + r0 with r0 in (-GAMMA2, GAMMA2], except at the top of the range.
+  function decompose(r) {
+    let r0 = r % (2 * GAMMA2);
+    if (r0 > GAMMA2) r0 -= 2 * GAMMA2;
+    if (r - r0 === Q - 1) return [0, r0 - 1];
+    return [(r - r0) / (2 * GAMMA2), r0];
+  }
+  const highBits = (r) => decompose(r)[0];
+  // Algorithm 40.
+  function useHint(h, r) {
+    const m = (Q - 1) / (2 * GAMMA2); // 16
+    const [r1, r0] = decompose(r);
+    if (!h) return r1;
+    return r0 > 0 ? (r1 + 1) % m : (r1 + m - 1) % m;
+  }
+  // Algorithm 28: 4 bits per coefficient.
+  const w1Encode = (w1) => concat(w1.map((p) => packBits(p, 4)));
+
+  // ------------------------------------------------------------------ hints (Algorithms 20 and 21)
+  function hintPack(h) {
+    const y = new Uint8Array(OMEGA + K);
+    let index = 0;
+    for (let i = 0; i < K; i++) {
+      for (let j = 0; j < N; j++) if (h[i][j]) y[index++] = j;
+      y[OMEGA + i] = index;
+    }
+    return y;
+  }
+  // Returns null for anything but the one valid encoding of a hint.
+  function hintUnpack(y) {
+    const h = [];
+    let index = 0;
+    for (let i = 0; i < K; i++) {
+      const p = new Uint8Array(N);
+      const end = y[OMEGA + i];
+      if (end < index || end > OMEGA) return null;
+      const first = index;
+      while (index < end) {
+        if (index > first && y[index - 1] >= y[index]) return null;
+        p[y[index]] = 1;
+        index++;
+      }
+      h.push(p);
+    }
+    for (let i = index; i < OMEGA; i++) if (y[i] !== 0) return null;
+    return h;
+  }
+
+  // ------------------------------------------------------------------ key generation (Algorithm 6)
+  function keygen(seed) {
+    if (!(seed instanceof Uint8Array) || seed.length !== SEED_BYTES) throw new Error("ML-DSA-65 seed must be 32 bytes");
+    const h = shake256().absorb(seed).absorb([K, L]).read(128);
+    const rho = h.slice(0, 32), rhoPrime = h.slice(32, 96), key = h.slice(96, 128);
+    const a = expandA(rho);
+    const s1 = [], s2 = [];
+    for (let r = 0; r < L; r++) s1.push(rejBoundedPoly(rhoPrime, r));
+    for (let r = 0; r < K; r++) s2.push(rejBoundedPoly(rhoPrime, r + L));
+    const s1Hat = s1.map(nttOf);
+    const t1 = [], t0 = [];
+    for (let i = 0; i < K; i++) {
+      const t = addInto(invNtt(rowTimes(a[i], s1Hat)), s2[i]);
+      const hi = new Int32Array(N), lo = new Int32Array(N);
+      for (let j = 0; j < N; j++) { const [r1, r0] = power2Round(t[j]); hi[j] = r1; lo[j] = mod(r0); }
+      t1.push(hi); t0.push(lo);
+    }
+    const publicKey = concat([rho, ...t1.map((p) => packBits(p, 10))]);
+    const tr = shake256().absorb(publicKey).read(64);
+    // The secret key is kept as an object, never serialised: the wallet rebuilds it from the seed.
+    return { publicKey, secretKey: { rho, key, tr, s1, s2, t0 } };
+  }
+
+  // The message as ML-DSA signs it: domain byte 0, context length 0, then the message (Algorithm 2, empty context).
+  const messageHash = (tr, msg) => shake256().absorb(tr).absorb([0, 0]).absorb(msg).read(64);
+
+  // ------------------------------------------------------------------ signing (Algorithms 2 and 7)
+  // opts.deterministic: use 32 zero bytes instead of fresh randomness (for tests; FIPS 204 allows both).
+  function sign(msg, secretKey, opts = {}) {
+    const { rho, key, tr, s1, s2, t0 } = secretKey;
+    const a = expandA(rho);
+    const s1Hat = s1.map(nttOf), s2Hat = s2.map(nttOf), t0Hat = t0.map(nttOf);
+    const mu = messageHash(tr, msg);
+    const rnd = new Uint8Array(32);
+    if (!opts.deterministic) globalThis.crypto.getRandomValues(rnd);
+    const rho2 = shake256().absorb(key).absorb(rnd).absorb(mu).read(64);
+    for (let kappa = 0; ; kappa += L) {
+      if (kappa > 65535 - L) throw new Error("ML-DSA signing did not finish"); // cannot happen in practice
+      const y = expandMask(rho2, kappa);
+      const yHat = y.map(nttOf);
+      const w = [];
+      for (let i = 0; i < K; i++) w.push(invNtt(rowTimes(a[i], yHat)));
+      const cTilde = shake256().absorb(mu).absorb(w1Encode(w.map((p) => p.map(highBits)))).read(C_TILDE_BYTES);
+      const cHat = ntt(sampleInBall(cTilde));
+      const z = [];
+      let ok = true;
+      for (let j = 0; j < L && ok; j++) {
+        const zj = addInto(invNtt(mulPointwise(cHat, s1Hat[j])), y[j]);
+        if (maxAbs(zj) >= GAMMA1 - BETA) ok = false;
+        z.push(zj);
+      }
+      if (!ok) continue;
+      const hints = [];
+      let count = 0;
+      for (let i = 0; i < K && ok; i++) {
+        const r = subInto(copyOf(w[i]), invNtt(mulPointwise(cHat, s2Hat[i]))); // w - c*s2
+        for (let j = 0; j < N; j++) {
+          const r0 = decompose(r[j])[1];
+          if (r0 >= GAMMA2 - BETA || r0 <= -(GAMMA2 - BETA)) { ok = false; break; }
+        }
+        if (!ok) break;
+        const ct0 = invNtt(mulPointwise(cHat, t0Hat[i]));
+        if (maxAbs(ct0) >= GAMMA2) { ok = false; break; }
+        // Algorithm 39: hint = 1 where adding c*t0 back changes the high bits.
+        const h = new Uint8Array(N);
+        for (let j = 0; j < N; j++) {
+          let withT0 = r[j] + ct0[j]; if (withT0 >= Q) withT0 -= Q;
+          if (highBits(withT0) !== highBits(r[j])) { h[j] = 1; count++; }
+        }
+        hints.push(h);
+      }
+      if (!ok || count > OMEGA) continue;
+      const zBytes = z.map((p) => packBits(p.map((v) => GAMMA1 - centered(v)), 20));
+      return concat([cTilde, ...zBytes, hintPack(hints)]);
+    }
+  }
+
+  // ------------------------------------------------------------------ verification (Algorithms 3 and 8)
+  function verify(signature, msg, publicKey) {
+    if (!(signature instanceof Uint8Array) || signature.length !== SIGNATURE_BYTES) return false;
+    if (!(publicKey instanceof Uint8Array) || publicKey.length !== PUBLIC_KEY_BYTES) return false;
+    const rho = publicKey.slice(0, 32);
+    const cTilde = signature.slice(0, C_TILDE_BYTES);
+    const z = [];
+    for (let j = 0; j < L; j++) {
+      const p = unpackBits(signature, C_TILDE_BYTES + 640 * j, 20, N);
+      for (let i = 0; i < N; i++) p[i] = mod(GAMMA1 - p[i]);
+      if (maxAbs(p) >= GAMMA1 - BETA) return false;
+      z.push(p);
+    }
+    const h = hintUnpack(signature.slice(C_TILDE_BYTES + 640 * L));
+    if (h === null) return false;
+    const a = expandA(rho);
+    const tr = shake256().absorb(publicKey).read(64);
+    const mu = messageHash(tr, msg);
+    const cHat = ntt(sampleInBall(cTilde));
+    const zHat = z.map(nttOf);
+    const w1 = [];
+    for (let i = 0; i < K; i++) {
+      const t1 = unpackBits(publicKey, 32 + 320 * i, 10, N);
+      for (let j = 0; j < N; j++) t1[j] <<= D; // at most 1023 * 8192 = q - 1
+      const approx = invNtt(subInto(rowTimes(a[i], zHat), mulPointwise(cHat, ntt(t1))));
+      w1.push(approx.map((v, j) => useHint(h[i][j], v)));
+    }
+    const expected = shake256().absorb(mu).absorb(w1Encode(w1)).read(C_TILDE_BYTES);
+    let diff = 0;
+    for (let i = 0; i < C_TILDE_BYTES; i++) diff |= expected[i] ^ cTilde[i];
+    return diff === 0;
+  }
+
+  const api = {
+    ml_dsa65: { keygen, sign, verify, PUBLIC_KEY_BYTES, SIGNATURE_BYTES },
+    shake128: (data, n) => shake128().absorb(data).read(n),
+    shake256: (data, n) => shake256().absorb(data).read(n),
+  };
+  globalThis.HaruhiPQ = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})();
+</script>
 <script>
 "use strict";
 (() => {
@@ -2387,7 +2844,7 @@ zoo
     return new Uint8Array(await subtle.deriveBits({ name: "PBKDF2", salt, iterations: 2048, hash: "SHA-512" }, k, 512));
   }
 
-  // ------------------------------------------------------------------ SLIP-0010 (Ed25519)
+  // ------------------------------------------------------------------ SLIP-0010 (hardened only)
   const HARDENED = 0x80000000;
   async function masterKey(seed) {
     const i = await hmac512(te.encode("ed25519 seed"), seed);
@@ -2415,16 +2872,21 @@ zoo
   }
   const accountPath = (coinType, account) => `m/44'/${coinType}'/${account}'`;
 
-  // ------------------------------------------------------------------ Ed25519 (WebCrypto)
-  const PKCS8_ED25519 = unhex("302e020100300506032b657004220420");
-  async function keypair(priv) {
-    const key = await subtle.importKey("pkcs8", concat(PKCS8_ED25519, priv), { name: "Ed25519" }, true, ["sign"]);
-    const jwk = await subtle.exportKey("jwk", key);
-    return { key, priv, pub: b64urlDecode(jwk.x) };
+  // ------------------------------------------------------------------ ML-DSA-65 (mldsa65.js, the script above)
+  const mldsa = globalThis.HaruhiPQ && globalThis.HaruhiPQ.ml_dsa65;
+  const ML_DSA_DOMAIN = te.encode("haruhi-ml-dsa-65-v1|");
+  // `slipKey`: the 32 bytes SLIP-0010 gives for the account's path.
+  async function keypair(slipKey) {
+    const priv = await sha256(concat(ML_DSA_DOMAIN, slipKey)); // the ML-DSA seed = the private key
+    const k = mldsa.keygen(priv);
+    return { priv, secret: k.secretKey, pub: k.publicKey };
   }
-  const sign = async (kp, msg) => new Uint8Array(await subtle.sign({ name: "Ed25519" }, kp.key, msg));
+  // Hedged (fresh randomness each time), as FIPS 204 recommends: two signatures of one message differ.
+  const sign = async (kp, msg) => mldsa.sign(msg, kp.secret);
+  const verify = (pub, msg, sig) => mldsa.verify(sig, msg, pub);
 
-  // ------------------------------------------------------------------ bech32 addresses
+  // ------------------------------------------------------------------ bech32m addresses (version 1)
+  const BECH32M = 0x2bc830a3;
   const CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
   function polymod(values) {
     const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
@@ -2449,7 +2911,7 @@ zoo
     return out;
   }
   function bech32Encode(hrp, data) {
-    const pm = polymod([...hrpExpand(hrp), ...data, 0, 0, 0, 0, 0, 0]) ^ 1;
+    const pm = (polymod([...hrpExpand(hrp), ...data, 0, 0, 0, 0, 0, 0]) ^ BECH32M) >>> 0;
     const checksum = [0, 1, 2, 3, 4, 5].map((i) => (pm >>> (5 * (5 - i))) & 31);
     return hrp + "1" + [...data, ...checksum].map((d) => CHARSET[d]).join("");
   }
@@ -2462,15 +2924,15 @@ zoo
     const data = [...addr.slice(pos + 1)].map((c) => CHARSET.indexOf(c));
     if (data.includes(-1)) return null;
     if (addr.slice(0, pos) !== hrpExpected) return null;
-    if (polymod([...hrpExpand(hrpExpected), ...data]) !== 1) return null;
+    if (polymod([...hrpExpand(hrpExpected), ...data]) !== BECH32M) return null;
     const payload = data.slice(0, -6);
-    if (!payload.length || payload[0] !== 0) return null;
+    if (!payload.length || payload[0] !== 1) return null;
     const prog = convertBits(payload.slice(1), 5, 8, false);
-    return prog && prog.length === 20 ? Uint8Array.from(prog) : null;
+    return prog && prog.length === 32 ? Uint8Array.from(prog) : null;
   }
   async function pubkeyToAddress(hrp, pub) {
-    const prog = (await sha256(pub)).slice(0, 20);
-    return bech32Encode(hrp, [0, ...convertBits(prog, 8, 5, true)]);
+    const prog = await sha256(pub);
+    return bech32Encode(hrp, [1, ...convertBits(prog, 8, 5, true)]);
   }
 
   async function deriveAccount(seed, net, account) {
@@ -2531,6 +2993,7 @@ zoo
       try { results.push([name, (await fn()) === true]); } catch (e) { results.push([name + " (" + e.message + ")", false]); }
     };
     if (!subtle) return [["WebCrypto available (needs a modern browser)", false]];
+    if (!mldsa) return [["ML-DSA-65 code loaded", false]];
     await check("BIP-39 word list matches the official list", async () =>
       WORDS.length === 2048 && hex(await sha256(te.encode(WORDS.join("\n") + "\n"))) === WORDLIST_SHA256);
     await check("BIP-39 vector: entropy 00…00 -> abandon … about", async () =>
@@ -2548,28 +3011,56 @@ zoo
         hex(c) === "90046a93de5380a72b5e45010748567d5ea02bbf6522f979e05c0d8d8ca9fffb" &&
         hex(await derivePrivateKey(seed, "m/0'")) === "68e0fe46dfb67e368c75379acec591dad19df3cde26e63b93a8e704f1dade7a3";
     });
-    await check("Ed25519 key support (WebCrypto)", async () => (await keypair(new Uint8Array(32))).pub.length === 32);
+    await check("ML-DSA-65 known answer (FIPS 204 key generation)", async () => {
+      const k = mldsa.keygen(unhex(VECTORS.ml_dsa_65.seed_hex));
+      return k.publicKey.length === 1952 && hex(await sha256(k.publicKey)) === VECTORS.ml_dsa_65.public_key_sha256;
+    });
+    await check("ML-DSA-65 known answer (FIPS 204 deterministic signature)", async () => {
+      const v = VECTORS.ml_dsa_65;
+      const k = mldsa.keygen(unhex(v.seed_hex));
+      const sig = mldsa.sign(unhex(v.message_hex), k.secretKey, { deterministic: true });
+      return hex(await sha256(sig)) === v.deterministic_signature_sha256 && verify(k.publicKey, unhex(v.message_hex), sig);
+    });
+    await check("SHAKE256 known answer (FIPS 202, empty input)", async () =>
+      hex(globalThis.HaruhiPQ.shake256(new Uint8Array(0), 32)) ===
+      "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762f");
     const seed = await mnemonicToSeed(VECTORS.mnemonic, VECTORS.passphrase).catch(() => null);
     for (const a of VECTORS.accounts) {
       await check(`Haruhi vector: ${a.path} -> ${a.address.slice(0, 14)}…`, async () => {
         const kp = await keypair(await derivePrivateKey(seed, a.path));
-        return (!a.private_key_hex || hex(kp.priv) === a.private_key_hex) && hex(kp.pub) === a.public_key_hex &&
+        return (!a.private_key_hex || hex(kp.priv) === a.private_key_hex) &&
+          hex(await sha256(kp.pub)) === a.public_key_sha256 &&
           (await pubkeyToAddress(NETWORKS[a.network].hrp, kp.pub)) === a.address &&
           decodeAddress(NETWORKS[a.network].hrp, a.address) !== null;
       });
     }
-    await check("Haruhi vector: signed transfer (payload, signature, txid)", async () => {
+    await check("Haruhi vector: signed transfer (payload, reference signature, txid)", async () => {
+      const v = VECTORS.transfer;
+      const kp = await keypair(await derivePrivateKey(seed, v.from_path));
+      const payload = te.encode(signingPayload({ ...v, public_key_hex: hex(kp.pub) }));
+      const ref = unhex(v.signature_hex);
+      return hex(await sha256(payload)) === v.signing_payload_sha256 && verify(kp.pub, payload, ref) &&
+        hex(await sha256(concat(payload, ref))) === v.txid;
+    });
+    await check("Signing: a fresh signature verifies, a changed one does not", async () => {
       const v = VECTORS.transfer;
       const kp = await keypair(await derivePrivateKey(seed, v.from_path));
       const t = { ...v, public_key_hex: hex(kp.pub) };
-      if (signingPayload(t) !== v.signing_payload) return false;
+      const payload = te.encode(signingPayload(t));
       const tx = await signTransfer(kp, t);
-      return tx.signature_hex === v.signature_hex && tx.txid === v.txid;
+      const sig = unhex(tx.signature_hex);
+      const bad = sig.slice(); bad[7] ^= 1;
+      const other = te.encode(signingPayload({ ...t, atoms: t.atoms + 1 }));
+      return sig.length === 3309 && tx.signature_hex !== v.signature_hex && verify(kp.pub, payload, sig) &&
+        !verify(kp.pub, payload, bad) && !verify(kp.pub, other, sig) &&
+        tx.txid === hex(await sha256(concat(payload, sig)));
     });
     await check("Address check rejects a wrong network and a typo", async () => {
       const a = VECTORS.accounts[0].address;
       return decodeAddress("testhrh", a) === null && decodeAddress("haruhi", a.slice(0, -1) + (a.endsWith("q") ? "p" : "q")) === null;
     });
+    await check("Address check rejects an old Ed25519 (version 0) address", async () =>
+      decodeAddress("haruhi", "haruhi1qehl7hqvxyn32q7ks3nw4kgf9zm32cp3vl5946j") === null);
     return results;
   }
 

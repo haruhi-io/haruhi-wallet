@@ -155,7 +155,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--wallet", help="Path to wallet.json")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_create = sub.add_parser("create", help="Create a new account (makes a seed phrase the first time)")
+    p_create = sub.add_parser("create", help="Create a new post-quantum (ML-DSA-65) account "
+                              "(makes a seed phrase the first time)")
     _add_wallet_path(p_create)
     p_create.add_argument("--label", default="default")
     p_create.set_defaults(func=cmd_create)
