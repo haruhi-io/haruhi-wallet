@@ -1,7 +1,7 @@
 """Local wallet file store. Protect this file: it holds the seed phrase and private keys.
 
-The wallet file holds a BIP-39 seed phrase. Accounts are ML-DSA-65
-(post-quantum) keys derived from it at m/44'/<coin_type>'/<account>' (see
+The wallet file holds a BIP-39 seed phrase. Accounts are post-quantum
+(Ed25519 + ML-DSA-65) keys derived from it at m/44'/<coin_type>'/<account>' (see
 hd.py), so the 24 words alone restore every derived account. Keys
 imported with `import_keypair` are kept as "imported": the seed phrase does
 NOT restore those.
@@ -25,7 +25,7 @@ from pathlib import Path
 
 from haruhi_wallet import bip39, hd, network
 from haruhi_wallet.address import is_valid_address, pubkey_to_address
-from haruhi_wallet.keys import ML_DSA_65, Keypair, is_public_key_hex
+from haruhi_wallet.keys import KEY_ALGO, Keypair, is_public_key_hex
 
 FILE_VERSION = 3
 
@@ -71,7 +71,7 @@ class WalletStore:
         if int(raw.get("version", 1)) < FILE_VERSION and accounts:
             raise WalletError(
                 f"{self.path} is an old wallet file with Ed25519 keys. Haruhi now uses post-quantum "
-                f"({ML_DSA_65}) keys and addresses, and the old ones are not valid any more. "
+                f"({KEY_ALGO}) keys and addresses, and the old ones are not valid any more. "
                 "Create a new wallet file"
                 + (", or `restore` this file's seed phrase into one." if raw.get("mnemonic") else ".")
             )
@@ -123,7 +123,7 @@ class WalletStore:
         if any(a.label == label for a in self.accounts):
             raise ValueError(f"label already exists: {label}")
         if not is_public_key_hex(keypair.public_key_hex):
-            raise WalletError(f"wallet accounts must be {ML_DSA_65} keys")
+            raise WalletError(f"wallet accounts must be {KEY_ALGO} keys")
         acct = WalletAccount(
             label=label,
             address=pubkey_to_address(keypair.public_key_hex),

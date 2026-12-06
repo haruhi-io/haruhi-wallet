@@ -1,4 +1,4 @@
-"""Seed phrases (BIP-39), key derivation (SLIP-0010 + ML-DSA-65), networks, wallet store."""
+"""Seed phrases (BIP-39), key derivation (SLIP-0010, then Ed25519 + ML-DSA-65), networks, wallet store."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from haruhi_wallet.keys import Keypair, generate_keypair
 from haruhi_wallet.store import WalletError, WalletStore
 
 ABANDON_12 = " ".join(["abandon"] * 11 + ["about"])
-# A key as wallets made them before ML-DSA: 32-byte seed, 32-byte Ed25519 public key.
+# A key as the first testnet's wallets made them: 32-byte seed, 32-byte Ed25519 public key.
 OLD_ED25519 = Keypair("00" * 32, "3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29")
 
 
@@ -59,11 +59,11 @@ class Slip10Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             hd.parse_path("m/44'/1031'/0")
 
-    def test_account_key_is_ml_dsa_and_not_the_slip10_key(self) -> None:
+    def test_account_key_is_hybrid_and_not_the_slip10_key(self) -> None:
         seed = bip39.mnemonic_to_seed(ABANDON_12)
         path = hd.account_path(1031, 0)
         kp = hd.derive_keypair(seed, path)
-        self.assertEqual(len(kp.public_key), 1952)
+        self.assertEqual(len(kp.public_key), 32 + 1952)
         self.assertEqual(kp.private_key, hd.key_seed(seed, path))
         self.assertNotEqual(kp.private_key, hd.derive_private_key(seed, path))
         self.assertEqual(hd.derive_keypair(seed, path), kp)  # same words, same key
@@ -129,7 +129,7 @@ class StoreV2Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             store = WalletStore(Path(tmp) / "a.json")
             acct = store.create()
-            self.assertEqual(len(store.keypair().public_key), 1952)
+            self.assertEqual(len(store.keypair().public_key), 32 + 1952)
             self.assertTrue(acct.address.startswith("testhrh1p"))
             self.assertEqual(json.loads(store.path.read_text(encoding="utf-8"))["version"], 3)
             with self.assertRaises(WalletError):

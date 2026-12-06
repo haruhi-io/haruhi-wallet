@@ -1,8 +1,10 @@
-"""mldsa65.js (the offline wallet's own ML-DSA-65) against the Python wallet, which uses OpenSSL.
+"""mldsa65.js (the offline wallet's own ML-DSA-65) against OpenSSL's, which the Python wallet uses.
 
 Two independent implementations must agree: the same seed gives the same
-public key, and each verifies the other's signatures. Needs `node` on PATH
-for the cross-checks; the embedding check always runs.
+public key, and each verifies the other's signatures. This is ML-DSA-65 on
+its own, the half of a Haruhi signature browsers have no code for (the
+Ed25519 half is the browser's). Needs `node` on PATH for the cross-checks;
+the embedding check always runs.
 """
 
 from __future__ import annotations
@@ -16,11 +18,19 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from haruhi_wallet.keys import generate_keypair, sign_message, verify_message
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey, MLDSA65PublicKey
 
 ROOT = Path(__file__).resolve().parent.parent
 VECTORS = json.loads((ROOT / "tests" / "vectors.json").read_text(encoding="utf-8"))
 CASES = 24
+
+
+def openssl_verifies(public_key: bytes, message: bytes, signature: bytes) -> bool:
+    try:
+        MLDSA65PublicKey.from_public_bytes(public_key).verify(signature, message)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
 
 
 class EmbeddingTest(unittest.TestCase):
@@ -45,11 +55,11 @@ class CrossCheckTest(unittest.TestCase):
         for i in range(CASES):
             seed = bytes(32) if i == 0 else os.urandom(32)
             message = os.urandom(i * 37 % 500)
-            kp = generate_keypair(seed)
-            cls.cases.append((kp, message, sign_message(kp, message)))
+            key = MLDSA65PrivateKey.from_seed_bytes(seed)
+            cls.cases.append((seed, key.public_key().public_bytes_raw(), message, key.sign(message)))
         request = {
-            "cases": [{"seed_hex": kp.private_key_hex, "message_hex": m.hex(), "signature_hex": s.hex()}
-                      for kp, m, s in cls.cases],
+            "cases": [{"seed_hex": seed.hex(), "message_hex": m.hex(), "signature_hex": s.hex()}
+                      for seed, _, m, s in cls.cases],
             "kat_message_hex": VECTORS["ml_dsa_65"]["message_hex"],
         }
         done = subprocess.run(["node", str(ROOT / "tests" / "mldsa65_check.cjs")], input=json.dumps(request),
@@ -57,8 +67,8 @@ class CrossCheckTest(unittest.TestCase):
         cls.out = json.loads(done.stdout)
 
     def test_same_public_keys(self) -> None:
-        for (kp, _, _), got in zip(self.cases, self.out["cases"]):
-            self.assertEqual(got["public_key_hex"], kp.public_key_hex)
+        for (_, public_key, _, _), got in zip(self.cases, self.out["cases"]):
+            self.assertEqual(got["public_key_hex"], public_key.hex())
 
     def test_javascript_verifies_openssl_signatures(self) -> None:
         for got in self.out["cases"]:
@@ -66,19 +76,19 @@ class CrossCheckTest(unittest.TestCase):
             self.assertTrue(got["rejects_changed"])
 
     def test_openssl_verifies_javascript_signatures(self) -> None:
-        for (kp, message, ours), got in zip(self.cases, self.out["cases"]):
+        for (_, public_key, message, ours), got in zip(self.cases, self.out["cases"]):
             sig = bytes.fromhex(got["signature_hex"])
             self.assertNotEqual(sig, ours)  # both sides sign hedged
-            self.assertTrue(verify_message(kp.public_key_hex, message, sig))
-            self.assertFalse(verify_message(kp.public_key_hex, message + b"\x00", sig))
+            self.assertTrue(openssl_verifies(public_key, message, sig))
+            self.assertFalse(openssl_verifies(public_key, message + b"\x00", sig))
 
     def test_deterministic_known_answer(self) -> None:
         # FIPS 204 deterministic signing (32 zero bytes of randomness) has one right answer.
         v = VECTORS["ml_dsa_65"]
         sig = bytes.fromhex(self.out["kat_signature_hex"])
         self.assertEqual(hashlib.sha256(sig).hexdigest(), v["deterministic_signature_sha256"])
-        zero = generate_keypair(bytes.fromhex(v["seed_hex"]))
-        self.assertTrue(verify_message(zero.public_key_hex, bytes.fromhex(v["message_hex"]), sig))
+        zero = MLDSA65PrivateKey.from_seed_bytes(bytes.fromhex(v["seed_hex"])).public_key().public_bytes_raw()
+        self.assertTrue(openssl_verifies(zero, bytes.fromhex(v["message_hex"]), sig))
 
 
 if __name__ == "__main__":

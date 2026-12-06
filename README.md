@@ -1,9 +1,11 @@
 # Haruhi Wallet
 
 Wallet for [Haruhi](https://haruhi.io) (HRH), the proof-of-useful-work coin.
-Haruhi keys are **post-quantum**: they sign with ML-DSA-65 (FIPS 204), which a
-quantum computer does not break, unlike the ECDSA, Schnorr and Ed25519
-signatures most coins use.
+Haruhi keys are **post-quantum**, and hedged: every signature is an Ed25519
+signature and an ML-DSA-65 (FIPS 204) signature together, and both must be
+valid. A quantum computer breaks the ECDSA, Schnorr and Ed25519 signatures most
+coins use, but not ML-DSA. ML-DSA is much newer, and if it turned out to have a
+flaw, Ed25519 would still hold. Forging a Haruhi signature takes breaking both.
 
 The wallet comes in two forms that derive the same keys and addresses:
 
@@ -57,7 +59,7 @@ the one in the git tag of the same version, so you can also compare it with
 
 The page's Content Security Policy is `connect-src 'none'`, so it cannot send
 anything anywhere, even if it is opened online. It uses the browser's WebCrypto
-for SHA-256, HMAC-SHA512 and PBKDF2, and loads no outside code. The BIP-39 word
+for SHA-256, HMAC-SHA512, PBKDF2 and Ed25519, and loads no outside code. The BIP-39 word
 list is embedded and checked against its official SHA-256.
 
 Browsers have no built-in ML-DSA, so the file carries its own: [`mldsa65.js`](mldsa65.js),
@@ -65,10 +67,14 @@ about 400 lines written for this wallet from FIPS 204 and FIPS 202, with no
 dependencies. The HTML file embeds it unchanged in its `<script id="mldsa">` block,
 and a test fails if the two ever differ. Nothing in the page comes from a third party.
 
-How it is checked:
+The Ed25519 half of every key and signature is the browser's own. The page
+checks it against the first test vector of RFC 8032 each time it opens, and
+checks that a signature with either half changed is refused.
 
-- **Against OpenSSL.** `tests/test_mldsa_js.py` runs it under Node next to the
-  Python wallet, whose ML-DSA is OpenSSL's: random seeds must give the same
+How `mldsa65.js` is checked:
+
+- **Against OpenSSL.** `tests/test_mldsa_js.py` runs it under Node next to
+  OpenSSL's ML-DSA, which the Python wallet uses: random seeds must give the same
   public keys, and each side must verify the other's signatures and reject
   changed ones.
 - **Against fixed answers.** Key generation and deterministic signing each have
@@ -178,21 +184,25 @@ your funds in cold storage instead.
 | Item | Value |
 |---|---|
 | Seed phrase | [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki), English word list, empty passphrase |
-| Key type | ML-DSA-65 ([FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)). Private key: a 32-byte seed. Public key: 1,952 bytes. Signature: 3,309 bytes. |
-| Derivation | [SLIP-0010](https://github.com/satoshilabs/slips/blob/master/slip-0010.md) (master key `ed25519 seed`, every step hardened) gives 32 bytes for the path. The ML-DSA seed is SHA-256(`haruhi-ml-dsa-65-v1\|` ‖ those bytes). |
+| Key type | Ed25519 ([RFC 8032](https://www.rfc-editor.org/rfc/rfc8032)) and ML-DSA-65 ([FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)) together. Private key: a 32-byte seed. Public key: the Ed25519 key ‖ the ML-DSA-65 key, 32 + 1,952 = 1,984 bytes. Signature: the Ed25519 signature ‖ the ML-DSA-65 signature, 64 + 3,309 = 3,373 bytes, valid only if both are. |
+| Derivation | [SLIP-0010](https://github.com/satoshilabs/slips/blob/master/slip-0010.md) (master key `ed25519 seed`, every step hardened) gives 32 bytes for the path. The key seed is SHA-256(`haruhi-ml-dsa-65-v1\|` ‖ those bytes). It is the ML-DSA-65 seed; the Ed25519 seed is SHA-256(`haruhi-ed25519-v1\|` ‖ key seed). |
 | Path | `m/44'/1031'/<account>'` on mainnet ([SLIP-0044](https://github.com/satoshilabs/slips/blob/master/slip-0044.md) coin type **1031**), `m/44'/1'/<account>'` on testnet and regtest |
 | Address | bech32m ([BIP-350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)) with version 1. The program is the 32 bytes of SHA-256(public key). |
 | Address prefix | `haruhi` on mainnet (`haruhi1p…`), `testhrh` on testnet and regtest ([SLIP-0173](https://github.com/satoshilabs/slips/blob/master/slip-0173.md)) |
 | Amounts | 1 HRH = 100,000,000 atoms |
-| Transfer signature | ML-DSA-65 (hedged, empty context) over the canonical JSON (sorted keys, separators `,` `:`) of `atoms, created_at, fee_atoms, from_address, nonce, public_key_hex, to_address` |
+| Signing payload | The canonical JSON (sorted keys, separators `,` `:`) of `atoms, created_at, fee_atoms, from_address, nonce, public_key_hex, to_address` |
+| Transfer signature | Both halves (ML-DSA-65 hedged, with an empty context) sign `haruhi-sig-v1\|` ‖ SHA-256(public key) ‖ signing payload, where the public key is the whole 1,984 bytes |
 | Transaction id | SHA-256(signing payload ‖ signature), hex |
 
 One key per account, so each account has a single address.
 
-Signing is hedged, as FIPS 204 recommends: signing the same transfer twice gives two different
+Both halves sign the message tied to the whole public key, so neither half is a valid signature
+under any other pair of keys, or as a plain Ed25519 or ML-DSA signature of the payload.
+
+The ML-DSA half is hedged, as FIPS 204 recommends: signing the same transfer twice gives two different
 signatures and two different transaction ids. Both are valid; the nonce lets only one into a block.
 
-Version 0.1 of this wallet used Ed25519 keys and `haruhi1q…` addresses. Those are not valid any more.
+Version 0.1 of this wallet used Ed25519 keys alone and `haruhi1q…` addresses. Those are not valid any more.
 A 0.1 seed phrase still works: restore it to get the post-quantum accounts of the same paths.
 
 ## Test vectors
@@ -201,12 +211,15 @@ Seed phrase `abandon abandon abandon abandon abandon abandon abandon abandon aba
 
 | Network | Path | SHA-256 of the public key | Address |
 |---|---|---|---|
-| mainnet | `m/44'/1031'/0'` | `d2cf040efe00215f3eb1ea0ee02cf7c9d54d22d35e84b0bc5362a260ccdc578d` | `haruhi1p6t8sgrh7qqs47043ag8wqt8he8256gknt6ztp0znv23xpnxu27xswvew08` |
-| mainnet | `m/44'/1031'/1'` | `3143fe0584c7ebf3a5389e46d2096304a7674bc12b98b3094efdb89b31b9da0e` | `haruhi1px9plupvycl4l8ffcnerdyztrqjnkwj7p9wvtxz2wlkufkvdemg8qjvwgyn` |
-| testnet | `m/44'/1'/0'` | `cf623ea3c2cde00bada5da5af9c1a9690078345c6816f469be77f37a5aff583f` | `testhrh1pea3rag7zehsqhtd9mfd0nsdfdyq8sdzudqt0g6d7wleh5khltqls2gjrf7` |
+| mainnet | `m/44'/1031'/0'` | `39a75d0c70b0ce0a472ced3b152b1480c0ea0a55b2d9601119f0ce1951876e6b` | `haruhi1p8xn46rrskr8q53eva5a322c5srqw5zj4ktvkqyge7r8pj5v8de4sy5cpdh` |
+| mainnet | `m/44'/1031'/1'` | `5dd67fc575e2df490b45c697f370eba1f4c826e62aaba5da6ef62fc520a79eb0` | `haruhi1ptht8l3t4ut05jz69c6tlxu8t586vsfhx9246tknw7chu2g98n6cq6cedmc` |
+| testnet | `m/44'/1'/0'` | `576cadccdfd00e5e0d95d477f807dc90c8524fc5242ff101943913358b9e80a5` | `testhrh1p2ak2mnxl6q89urv463mlsp7ujry9yn79yshlzqv58yfntzu7szjs6vtw9a` |
 
-ML-DSA-65 key generation from the all-zero seed gives a public key whose SHA-256 is
-`085ba380ff386dd52e42349c6eb88489d6058ea541a4e3fb0dce9a3fd1f7a911`.
+The all-zero key seed gives the Ed25519 public key
+`af2e961465f039f8ad7978cadcb3bfb0694bfbe88e7c32b4ef1e725c64070a47`, an ML-DSA-65 public key whose SHA-256 is
+`085ba380ff386dd52e42349c6eb88489d6058ea541a4e3fb0dce9a3fd1f7a911` (plain FIPS 204 key
+generation from that seed), and a whole public key whose SHA-256 is
+`f0c1c1ac47d1091f4b58469027b807c6603131e29b13d50549f63b645e004e40`.
 
 The full set, including private keys and a signed transfer, is in
 [`tests/vectors.json`](tests/vectors.json). The Python tests and the HTML

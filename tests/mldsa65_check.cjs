@@ -15,12 +15,12 @@ process.stdin.on("end", () => {
   const cases = req.cases.map((c) => {
     const msg = bytes(c.message_hex);
     const k = ml_dsa65.keygen(bytes(c.seed_hex));
-    const theirs = bytes(c.signature_hex); // made by the Python wallet (OpenSSL)
+    const theirs = bytes(c.signature_hex); // made by OpenSSL
     const changed = Uint8Array.from(theirs);
     changed[c.message_hex.length % changed.length] ^= 4;
     return {
       public_key_hex: hex(k.publicKey),
-      signature_hex: hex(ml_dsa65.sign(msg, k.secretKey)), // hedged; Python verifies it
+      signature_hex: hex(ml_dsa65.sign(msg, k.secretKey)), // hedged; OpenSSL verifies it
       verifies: ml_dsa65.verify(theirs, msg, k.publicKey),
       rejects_changed: !ml_dsa65.verify(changed, msg, k.publicKey) &&
         !ml_dsa65.verify(theirs, Uint8Array.from([...msg, 0]), k.publicKey),

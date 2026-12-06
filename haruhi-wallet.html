@@ -223,10 +223,10 @@ ol.steps li { margin: 4px 0; }
       <h2>Derivation</h2>
       <table><tbody>
         <tr><th>Seed phrase</th><td>BIP-39, English word list, empty passphrase</td></tr>
-        <tr><th>Keys</th><td>ML-DSA-65 (FIPS 204), a post-quantum signature scheme. The key's 32-byte seed is SHA-256(<code>haruhi-ml-dsa-65-v1|</code> ‖ the SLIP-0010 key of the path, all steps hardened). Public key 1,952 bytes, signature 3,309 bytes</td></tr>
+        <tr><th>Keys</th><td>Ed25519 and ML-DSA-65 (FIPS 204) together: a signature needs both, so it holds unless both schemes are broken (Ed25519 by a quantum computer, ML-DSA by a flaw in lattice cryptography). The key's 32-byte seed is SHA-256(<code>haruhi-ml-dsa-65-v1|</code> ‖ the SLIP-0010 key of the path, all steps hardened). It is the ML-DSA-65 seed; the Ed25519 seed is SHA-256(<code>haruhi-ed25519-v1|</code> ‖ seed). Public key: Ed25519 key ‖ ML-DSA-65 key, 1,984 bytes. Signature: Ed25519 signature ‖ ML-DSA-65 signature, 3,373 bytes</td></tr>
         <tr><th>Path</th><td><code>m/44'/1031'/&lt;account&gt;'</code> mainnet (SLIP-0044 coin type 1031), <code>m/44'/1'/&lt;account&gt;'</code> testnet</td></tr>
         <tr><th>Address</th><td>bech32m (BIP-350), version 1, program = the 32 bytes of SHA-256(public key); prefix <code>haruhi</code> mainnet, <code>testhrh</code> testnet</td></tr>
-        <tr><th>Transfer</th><td>ML-DSA-65 signature (hedged, empty context) over the canonical JSON (sorted keys, no spaces) of <code>atoms, created_at, fee_atoms, from_address, nonce, public_key_hex, to_address</code>; txid = SHA-256(payload ‖ signature)</td></tr>
+        <tr><th>Transfer</th><td>Both halves (ML-DSA-65 hedged, empty context) sign <code>haruhi-sig-v1|</code> ‖ SHA-256(public key) ‖ payload, where the payload is the canonical JSON (sorted keys, no spaces) of <code>atoms, created_at, fee_atoms, from_address, nonce, public_key_hex, to_address</code>; txid = SHA-256(payload ‖ signature)</td></tr>
       </tbody></table>
     </div>
     <div class="panel">
@@ -256,11 +256,11 @@ ol.steps li { margin: 4px 0; }
     <ol class="words" id="paper-words"></ol>
     <h2 style="font-size:13pt">Receiving addresses</h2>
     <table><thead><tr><th>Path</th><th>Address</th></tr></thead><tbody id="paper-addr"></tbody></table>
-    <p style="font-size:10pt;margin-top:14pt">Derivation: BIP-39 (no passphrase) → SLIP-0010 → ML-DSA-65 at the path shown. Restore with the Haruhi Wallet (haruhi-wallet.html or <code>haruhi-wallet restore</code>). Anyone holding these words can spend the coins.</p>
+    <p style="font-size:10pt;margin-top:14pt">Derivation: BIP-39 (no passphrase) → SLIP-0010 → Ed25519 + ML-DSA-65 at the path shown. Restore with the Haruhi Wallet (haruhi-wallet.html or <code>haruhi-wallet restore</code>). Anyone holding these words can spend the coins.</p>
   </div>
 </main>
 
-<script type="application/json" id="vectors">{"mnemonic":"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about","passphrase":"","ml_dsa_65":{"seed_hex":"0000000000000000000000000000000000000000000000000000000000000000","public_key_sha256":"085ba380ff386dd52e42349c6eb88489d6058ea541a4e3fb0dce9a3fd1f7a911","message_hex":"686172756869","deterministic_signature_sha256":"a978c9fac642d24a5f802956c2224d0baeb9064299ea414a434495711c01b8a5"},"accounts":[{"network":"mainnet","path":"m/44'/1031'/0'","private_key_hex":"8b539ebd365bbd60641f81118beeaa848b0f4c255c6f3c2bf8f4999694f11ac9","public_key_sha256":"d2cf040efe00215f3eb1ea0ee02cf7c9d54d22d35e84b0bc5362a260ccdc578d","address":"haruhi1p6t8sgrh7qqs47043ag8wqt8he8256gknt6ztp0znv23xpnxu27xswvew08"},{"network":"mainnet","path":"m/44'/1031'/1'","private_key_hex":"fd1aee852fefc3d45b04ac2e0a5c8c54a0eb381a7f425449727461019b0721c6","public_key_sha256":"3143fe0584c7ebf3a5389e46d2096304a7674bc12b98b3094efdb89b31b9da0e","address":"haruhi1px9plupvycl4l8ffcnerdyztrqjnkwj7p9wvtxz2wlkufkvdemg8qjvwgyn"},{"network":"testnet","path":"m/44'/1'/0'","public_key_sha256":"cf623ea3c2cde00bada5da5af9c1a9690078345c6816f469be77f37a5aff583f","address":"testhrh1pea3rag7zehsqhtd9mfd0nsdfdyq8sdzudqt0g6d7wleh5khltqls2gjrf7"}],"transfer":{"network":"mainnet","from_path":"m/44'/1031'/0'","from_address":"haruhi1p6t8sgrh7qqs47043ag8wqt8he8256gknt6ztp0znv23xpnxu27xswvew08","to_address":"haruhi1px9plupvycl4l8ffcnerdyztrqjnkwj7p9wvtxz2wlkufkvdemg8qjvwgyn","atoms":150000000,"fee_atoms":1000,"nonce":0,"created_at":1763500000.125,"signing_payload_sha256":"e19d6a4b06fb17bd1e73fb2b97b2fbab628f602a25d9c68eb2f981c22873bfa2","signature_hex":"d2ce91e06bc83697fb89472b978d375edd04b786083413f688808093454f9da70bcddc69dc3e553dca885660aa21ddaade9ed552f2c29f891324ac8a9cbc73fed92c8feab871839151a669b638a5043d53c9e32bb276d0b0639fc4fcad992fd6c5996f55ac2fd9cd5bee71adc236a6d8092a7c85a628babf033d605d1792dcb960edaf06f3f5ad594af90b5e04763662f8698943e9d9a68290c5a54c425176c166891122c218c557238d3fe64c18779ad21af3ad6ea438c2a14238d796f12fa82b5dee030989a77bf0a45b3e36c5db1623fd09a17d3db06ab25157d05130c8524e9a43ff713c72c492597131a9f4a374beaa56106e607f1c421bb33bba5aca06ad2c2bf3a41524f6cc5451dd7b08c56061c3c16a2c8889989eb20bac1e759754de1ba72f0e8c6ade3fd7b47865928f595303f9c907f27c72524b55924764a159faf782301583cfbb9cc63afe12044ced873671f34b5f18526a6e63b0ff5ac4f7cf9516f90a334434957f459c4c14d302f9d4211b20fe67a2d42e598670ab553e712df4e4bffa0d75a43356faccd94c5b86cbf014824a74b7e3ef44fd37681dbd743f92f7f147be30394444d44eb8125c917f04244a9245c9e80bee9672063ab466f313c41c57fa8a395a98b32ea5bea5cb597ac788f37df9c602a6afdc01e352b972e92e0368099bdfeae7d76e49ba21c5716aa011a6c252c0cdab083a11a772e385f34cb4541f4a127f2261a93059836db08be786c7900d5e4e61c73ce1817fba908f30fc88a8c19a9f75e5375122f30a632fc1af7fc82e33e97d0a1d0934e5d06286441a6e445a52af81c694d3920e4e59444f76c8a101096262ef2bfb6ce0655304c1d3e340e3159bcd69448f090d2b589127c45a8e1b286f1ab75aabc6e99382bc241aaffa9244c1bd24b9c522bafce42b708ea2b07f164175c7d61b92b44a332692761e8f684e5a91f93e7e93db31ab3b9056a6e02b00a9469636599fc5be369ef8e2ff2d8ac73c0549b90b6feddc15797b28505821425fd0a0418ecb190d788a30a01b51ec0dbf79c4efe5c5e8b63a538ad0d360f6fc22c0e159e8f0f3ab496444f169072e30fdda02ee7512d0385f6b18b492d9dc515f4fc5f55ac118ecc0d6f280c284b8af767ce0583913a6862d80c77fa957249b55030c9dcd36fa85bccb27c16a08722b808cfc6f0c1ea9067b6bfc4f532965ff09cb9133b372912b8d551fa7cd28905dbfeeff541dd34f2397cd26d2d4c6695332310fabf129e402011d31b9128b9ee6d1799f0e67d350690326d2bb9553a84f113f5029af7a1ff4fb2a24254041dd1a7166663dba58a1587e326041d6371fe33e2d1432f45d9e197fe8b37287a9e0773a67685f34f6b16d69a05464300b93ab5946808b7384bc044b1cb5b04b80c057feb699a6d81b55cefd5966458a27d23dc3630bab54d6e7a30b9af4733a72bf13c15e05deca2d728e8dfc76e09ab89589a88dde97b989e1f201acdc5b632da893c2261944b7142dea35910f63a3051e368e77a787ee5b5c020129cb701882864d326f76979ad5f9d9d316936733f68a7f8fa2f94d522ee130e2c7b0f127a91f45fd42e2aacb840410b295e5c625e076e928fbe7520a7263baf0a970b2d9e2143a9cbb1aaebfae958a6051d91085dc552d6c9a8a9715a1b35d8550b01deac3d0d7935a9fb52832dabcb5615832fe513411b50b92fde8ea87921a19374b06d970d60b7df08ff1506ba38a5623862c2bb157a212035937b03abaf0904602b0f74a54441be866739c898b1dae57f996f702ba41bc12dbffef276d157afaa9a7e19a1b4f0f454212913f1186c60b28849eb0ec2625a924947d8307208372db753f947366a9546ccd61ff899bb56ab945af354da9ae89e698ee0f504e5ceaa3d34fd1ca017df0d6e398dfb40d65e03bfd0aeb0c1c9721c3e77d72a0b0be78e37804fa9ec3acc2698b730c1cf837569024213f55fc9c62f1d71e62fd5ebd1303623b81e3b5cea74bb01663ee633a170beb8880c9060e59d81a19e0b73233a48eb575b142b7de8ceb7b1e2f204756e03e93fc85ace11397f670f3dee5699f059a88b5878807666170043fcc556bec30c63b6420632593ce040bd56b9e061fbf4675c94887ab9fe26c483782ae651529024d5b36e5606c21bb969206e03eacfabcbc83aa6cfc6e35fecae19908170ccbac5e8a1a7fbc193503e2e46b71b0a6b81dd83da530174c2807e1c969f974a5bfece3a6ea76023ab8929992c0007a94c021063034883b7a0459a1f475ce04d6c4a5ee0d80284abae3883ed14e3d4bb0ecaf39ae619c070e88b49c7cc9898a1181fa3c5341789c81a97172040d6bcca7313cfdf360280e016114b701559ab6ab8ebd5bec8a044e3e36156de951d9e36265c47b73500333ef1a2269554f4d531cefecae4cedb2f288eab713a6e83364f962a7fcfef80eb0d15b5beeb2b5c42607181fae8eab9b65fb08557bf9d2d2a9621f8dfcf69879e77bbe3f1273f79f73454823382e4445d5dbf64468be01ea81761614209797194bfff28d9892637d1a8c4f73efa5d5d0be14b03673d09d2aa3c93879fc1c141aad1df33b6222a4f20de335df12b95e54eb145b6d824ae3c15e5b5221ccefec7cb76a0c72492fc63eb192b14a37f3313e9aa8170393b8dcb1913168c391c59eb69535f8c286050fb4ebb77a9ebf8aadd77b54323071b9e1e1a7afa209f7b56989b27040767177614d16cf21dd19b19f3a2b88ff3d965ffd11c1813ef4fe0b28e36a9ad46ddccc11ab69175281b7d79f3c0b2f7f05d1ddcdb089915f301bb0d767455551088bc927c721995731b86b8582549792e828b2ae254ed9f217113a1f4e64e1ec006350a2c5fec97c6589168d8d05c244ae860b21b9ace8d6d67fe9ed1b5062109d5b26cea1b98d01fd5202173c618af6ae8534c006c4ba2bd4d7a742fd3d05097d5265d7e5609b0aca2e8d78bfbef3f47204b7137806b3df72a6f729e5c99eed0c51baa769df6f4a5dc61dc27839cd29171bf0f7d376597c47d08e9ffcf5d9ab0152a642d1b89bc2807f0077564fe32e7c5d7bd06224b90cea833f23542d4869a0d6bbfc2c1d7798ee4d0d6be97041513b4403d439dd2cbe07f15de6e927e4060f6829aba6d8b171199f6c6f000929662e355a050e4d8e3070d5b4f4a58cfad58aad4013c90617f6e9f4c6e46b1ae3a57ae1684ae994518baea99a25a12a0439ed4fe8da9b9bd3428f5e3694a4bf86573da11394c1f8fba6514753a7c10d73b78788e32f149612ba05f5ff210ffaaefb611fbb96c47625cf53bf8d7d1e33bf708f22bd78652bdc199785f4037056e63dd93e47529b5033129109274ca29e6070575e049cd1f1664ea553a0798896d8aded42e0755d59970becdc74791e49120bae5f7a2321c266ef59f28c5f49a7c4485080da783ea98a24b34c2609a5426a4d9691294e4bb3dc73ea65e66d954b47a25fe77d3878594bc5e2a057a10344091d0f6414ddd095c8465050b56b8d64c80db2b9de311e5448663a63533739059788f005bbc71298aa08a549b4b33d6aa3be45ac783a412d5f090390379c0e39c39b3676fed5406f302a1828fcefae728cd33b9b215ab5462b02feb2d1b2e68393dd81f3921add452831260e22d7f1b9409eab92280304234d72c852341ea843077a5dab6c006885c017eb6f646c8f763833ccad6c28adb9ca8c2103fd50837499e06cdd554544879bfbf31edf1dc12f1fadde483192f3a7778645ecec98648ecd4fe2d3fb40dcdbcf1195eefad17c88fe1594563c889a1036bf89522a9fc3bb1ba509c1ce5e6b944291276f87931e19bbb128484d8c992d91c0e84c00bb0ca9225a20c3f0f06b21d0947784753da66be2c5de342028d48299f4f858f19ca2d83cdfe0540f9b3ee2be64b8ba226598c72b992e9a8e54ab30f12e1992ac99bc6e80cd58384cc275c72f2d9a1ad2045deee634c86c6edbd0fb493fc9730dab6409d81a84f697963ade3f79f085c15f68fb0b38c98ce561afd7b23d06f53effd89d9b739b802af11be3340711a4d36288cbd3fe242bdacb3f48734b8ba48953007cd9d48a8b5504eb8740747354d490822928aba3f9faed89239239ad0ba7c9a1a4abe6666274cd9e0fbccaddbd969fa24be80a2d6faab5b592f4f6f044f58ec7d2ce0a3295ae2030f12bcfd223a2e788237ea17bd56989a7d36b6b25d04c32d5ea1f8c85a9c9629fde05d1960cdf3b61861d1efbde4fbde2f15ec2b5d598feb54e84c09ce58c763d57fc7b18754b03ad41068f4595ed32ef3034266ab58272ab9e29c850ab42f6625239abbf5650f805277dcee0931e188e378413f8054170a5593132a39d6cc038f3a0a7d63bcc19d6932199a0b5dd0f2cc70f7142f1c0b4cc2159f49f1ba65854e899b2bd593f9f0b227da0ea7f5853b1a93bae0fc76caedb339af92c64c9c8a5d6bb705cd668fbfa58689d277e2e28a4889054676fe9d2546f79bf68de1e29c95bed0067a4bfabec93fdf401b6334e0d1665426bed5312aa594ae2077701a79ffac27747e9949172b09c8d988b12020cb4710d5b57b387fb40843908a0fc5e323b465c75fb15257aa503585e6a253e86a5bacbe8fd03082d343b69dbf0f3000000000000000000000000000000000000000000000000060a0e161c1f","txid":"3366670f90e06d798589481125bf247fe94afabbb48e6da60aa940c78789eab0"}}</script>
+<script type="application/json" id="vectors">{"mnemonic":"abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about","passphrase":"","ed25519":{"seed_hex":"9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60","public_key_hex":"d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a","message_hex":"","signature_hex":"e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"},"ml_dsa_65":{"seed_hex":"0000000000000000000000000000000000000000000000000000000000000000","public_key_sha256":"085ba380ff386dd52e42349c6eb88489d6058ea541a4e3fb0dce9a3fd1f7a911","message_hex":"686172756869","deterministic_signature_sha256":"a978c9fac642d24a5f802956c2224d0baeb9064299ea414a434495711c01b8a5"},"key":{"seed_hex":"0000000000000000000000000000000000000000000000000000000000000000","ed25519_public_key_hex":"af2e961465f039f8ad7978cadcb3bfb0694bfbe88e7c32b4ef1e725c64070a47","ml_dsa_65_public_key_sha256":"085ba380ff386dd52e42349c6eb88489d6058ea541a4e3fb0dce9a3fd1f7a911","public_key_sha256":"f0c1c1ac47d1091f4b58469027b807c6603131e29b13d50549f63b645e004e40"},"accounts":[{"network":"mainnet","path":"m/44'/1031'/0'","private_key_hex":"8b539ebd365bbd60641f81118beeaa848b0f4c255c6f3c2bf8f4999694f11ac9","public_key_sha256":"39a75d0c70b0ce0a472ced3b152b1480c0ea0a55b2d9601119f0ce1951876e6b","address":"haruhi1p8xn46rrskr8q53eva5a322c5srqw5zj4ktvkqyge7r8pj5v8de4sy5cpdh"},{"network":"mainnet","path":"m/44'/1031'/1'","private_key_hex":"fd1aee852fefc3d45b04ac2e0a5c8c54a0eb381a7f425449727461019b0721c6","public_key_sha256":"5dd67fc575e2df490b45c697f370eba1f4c826e62aaba5da6ef62fc520a79eb0","address":"haruhi1ptht8l3t4ut05jz69c6tlxu8t586vsfhx9246tknw7chu2g98n6cq6cedmc"},{"network":"testnet","path":"m/44'/1'/0'","public_key_sha256":"576cadccdfd00e5e0d95d477f807dc90c8524fc5242ff101943913358b9e80a5","address":"testhrh1p2ak2mnxl6q89urv463mlsp7ujry9yn79yshlzqv58yfntzu7szjs6vtw9a"}],"transfer":{"network":"mainnet","from_path":"m/44'/1031'/0'","from_address":"haruhi1p8xn46rrskr8q53eva5a322c5srqw5zj4ktvkqyge7r8pj5v8de4sy5cpdh","to_address":"haruhi1ptht8l3t4ut05jz69c6tlxu8t586vsfhx9246tknw7chu2g98n6cq6cedmc","atoms":150000000,"fee_atoms":1000,"nonce":0,"created_at":1763500000.125,"signing_payload_sha256":"9d672b470e29e8b1d9cbc63f116957ba0c555f414a11c7cd30aa2814aa96fc2e","signature_hex":"da811263713980aad57bcdd578e35b0a62e84977bd47015444d471423d48b51f0feb7fab9f3e97ccf7d6262d4bfdcb8c25579f0dfe5b4abe133fb9d776828105f87a2944b8750d7231c1264ce508e2b0136cc39e52874c6bba1f17d3cfd28ad200a0ea2875f89edf6224495d4976b24e503dea9ec9bbe7a7bd39622aca06f03995df852561ac72409b026f8197b82fc1903265a4614934aa0763300356d5e5b350c06b45ea544f8e64588d029ecc1f2d9017b9f62fa63531a9d72cb4f079c350f66b8059d584eed847bd682affd3a072e7f93821cb23fa8897a233081ac5b01fe6ddf8b1799b061d437d0c47b0a0a733911f1ce3fc8decedf31f446f7478afb06419155155400214b51b7bc769b0b287e91b018a10a34e7be4b53e2bf813ce8d3218bfc66862e7ff00fff1cc519e8a3554e2871c5e9a13bd6ddfd92f12c312aa3903660ce76f7c9ac5ed872753cc4d6a0c0bf6a39a5fe85350f365b3b9dc7f61298b5d54d4465e58f0e6b0ff9358f94c248f10f69edb26dd3f56cbe0ad39c6d2c0f8281c63e1878e04ec949f34f76070241c043a98e6f7cfd6576838a58e21f722d01cc929c64fe8b6d6ad10bb343a1009aad8c54d51e3180b42102f7570168b44e83387c52b492c4a044d97f5676999d603559b07f718ac3fc8c7cbaa22d1431aea7bca8947f200aca5a5331d2aa63f63da9deba0c855590242d393f93e81a14f20afe8957f97117f6af0df4a540337584184cf9b761f32b1cc558645f3c2973ab266d09d3a8f925423cdf7480f237f303f7b033441dc95adf332ac4436621acc3fc073895059e63f2fa89da7ac76d54888988374c5e251d5c49e6422ed25161876eb7b689a987eb8b56cea41609dc202c2b9d280bb0bec5f90be9b457718fbb73ac069d65f3d3595e04b243292624dcb332f4699aa72f630539cd70f5ff55b002bf7a075c7154fba35d7154ab2ad0e19f1ce10fafee628bd6fc3eb471e350c73ad8283e10172481b7ec7344494538541226f0e49a46f6f964ead5a2cfc0869a6de8074322ed3f201449cd0c0da959dde995840fe6a17fb38a864aa2914c0498f0baf766a3091e4943a1bede500b2712c6e71a3e35b549c93aa332a90808e57b5b4e516aac0963b3f89397c3866d2eaf5db7919c7b6fab02b3dbf760fc4287eb6001e8745daf85acab2bdec9480bfa36d7cf59cb96beb9690e476c1f6e67c68ef4b6e44e530733dcf4b161734cc0029bfd3e897fb9f1b2cb21aec97312897db578e1e204bf26427f929d2a18fdc1a08c26747a8c9428aabc6f2e79de2cae38427019107662de677dff515aee3041234953bf882a42cdf2ae594841814578654351683a6a9adb4042ad3e0d7e37190b297d1a4dfab4b296752bea21b7bf1643a6f81e39286097937e1bdb59c6199f919791bbe1ea3c16adedd98adefdd6462ae6d37322a8fd69817900879545525578910c4e2e461b50e0796993a8b558489fcb8ab9d3d1058b074df72cdb56b0444157f030f63e7da79688972a468db8aae10d2cba6fda617fb05678acb277b92034db5d59d7828f7f5b86e2a4cd2e2ea2a64aff24ecdb3799c9703dffd1c7fc22bcfe4f57f5081bb857cbafaca6bc7d34df9e9e09aa54ad324d583af5ebb6e04f68de00d0a40304004f13fcbe1ce1e36cd912315700d013087952c9449cdfd5ec3ccaf92e296d6757b329732c3a72f49842c106c80c016551de51bfeab30fadf0493cdde273fb9256166bddb2fba08a5f04625f63659e77e13f113a4bd2d7b50f93b4f2afedecea34bad6bd562bb4dd4eb4f0e8f0e447613c07c53fb3135350b21df60414ee43f53579bbfd09a5c74ed417e3684fd07a90082a883612b14d5f630afe57c771e9f4f0a978969e49f0ee89a6e91fd66498e66784edc0bd154c453759588f80b52a7209ee2252b5cbe08b79a4c40a5ae48d23b10df7f022ef8279415bb620a84cb9ca737bb320b9ecab11ba3d7c060aa5e732c076b55e656b4f5d0c0979cd7e8276482766e1363e7e9d6cb90e7699e5813e00985a101e7c26e33dd72e8c4a3a3c747167d328c63cad520ad3f1d3c163fd2c73489dd70561305f8a4be1bbff899c4ed16751cc08e34db34e9cb8a7580d9d389ed5ca410470bf5133349cf8daeb8cd4dc9b719bf2c03038933f9835da52ed9ab3013e31fb8f5abc940e32300082c506b374a1f7db4c480f89f6223244c0eef8dd863aadfefb000c6e64919508b9e524bdf059fc23e6b3a9109d115a98f37951d5cafd6d5e515165828f2587ef6bf3abac5a40f9dce73cb9121ef19933fde54ab2526905b8252f9d36a1e965bbcc1d8105fd2ef737b627b64392a5c66c0d2f3e0194bfa4047d2c4614d130b606518246059e89a5d3dd9cffec7f3fe34627fb7cb22b2b482e2cbd774d7f6789f8df60f8bd37b2ab2348fb44abcc6a451efd5e0c4ff6d30fe2136cdbd9b4b0c211bd7c369f84eb6e5d8ec3021b40be8bb96f0ce1d680fb1ddb4332f2be953e81facfe0be5f1055f4e017af4b5f1370ec60bf4de2875850c33d55d5ff9f262ee042673511ea4b0b5c21617eb176a8ae1b32b54deb671855c19e9ff2c5a02039435a44f8034490229f7eb9b29187cd56657c2ccf8cd3d464eb4fed8f6fa618b3e9fc2f07566ce28007e8bf9bee529307f745a8c4f7a4520ac3b6beae39f27598a7a7b84a4b5d7ec19e1b03c1d914d19fd818d9d5744dc192d0ae0fa212b5fe7c2d103e5c7800f0e4a4d1b1c56505837c29c7afbbf49b2deb3cdcc11a72c714ae1b9968a8046e36f66c8624700ba0db01c1304e07e5292a028c25c3fd07645fa23903f4a99b66fe9c4972a1245dc48f2d22a87e683c798145e4bab2ef728cd6baf57babbf9f9483d3ad19cfcb761eb42a96416a7a1f3bcef4b676fb464484bb7a5b40458ce3f32562682c03fde52a38c3a37a777fa5956fd519cf8eeff73a2a0535d112a87f6dfea5feb95622b1aeee869b942f87d647b167c28683f7e9434b0c309701dfe23daffabf361ee9ca50fa13751f92435d38db49e66a6a4a507303acd4f9a4802382a87aafb3981a23e936d5f4019ef97bc0daa879404c098af57a4909d0cb1dd23869296a2c50d36ba9c211fb8c82143c078d1a397ef9b4acda01307037e86f54fc72870d6ea309f6d699c9102f7c4d1c1adb4ea1a8eb977f676d3389215c2b47c294ac1fdc79f03d82ea486626198b72de8cd760863dedac83151b97431d1864b104bd6bfe4cae19c2ca20c04eda8d87b75779b08e74879cde694f8a756cda6a8c92e4cbfc9545678c8d9191249beaed438917a5a5eaddc0e04e3e11f8363e556f3e7c230eb7ab967df608d4ba7ec57362304c5c6ef58b3624f28762bc5f713038cb369acd486cfc8f08f97d24939293a6a38aae1af5881256513e540428f96d12add47a0cb274d7d0af13aa144ffa811d995b30d5caf4d58f7c6719597ec774823d672b62d524955d931e9ad4a6ab1bc703ad5634426ec8259660e2275b6f15dba8d0276abdba022446fc1fd6203713f3ec1ff741f20b4446e82f8ee21ec2a50efe00cd5117f4ce91260aea73f0504f537ee600444e262395a28cc4963a9f5bcbbb660f0c8056a0c6fdc2555ca8dbe27ea0823ef811da694e730721c95e9401d39d907137b626bc74ebc3f119c91156493b76e5d12e2a6976fc20bb7011f7ed76cb605a527c0b78689d72693287fc48d9e4e775b1d92260e5927f04b3ff549f6de58ea1bef4db6790c731fddc1a6a6a09d143de8a3d50b80c4632b10425ac608afb4f1db140c8bd9adc7b49889a8de7de8f4457048eb61ce2b0cffb3b7d8dba79496fb5e92570c095be66007425870bc10dae731c176dd5a37b1d2f5fe358bb3390288482fb718467c8c25620563fc77bdd7cf38e2a2ccbd9b3c1097bd4feb274647854c6f712812deb8cd3acc7cf2ba7b798c9512ccd87e6e73190814e8dbe703055a6ec9a9c3df81bcc233670bf23fdd9715946ddc906dd0ca08f1010848c3c66d45d6f10d954bd43d177bc07a7541d3d8c32ad475688e54c351ddcd50eef30a00c816519ef1a5ad51354ddd6a3ab522d44297d89b96b2ba39d5732bd9b3823b779fc0cd7c59f4598c8187e807ba489d138156512cc5be99bd15ed42f80da1dff05684807fd402ddc70a5d0af4a91e8bacb02c797f19e70622c7b44a85e1cfd6a7de4d53a6f2759260550b4af4fadcb07ebd12ae24e4a0bec0e67c80f8fd71da870086fff25357f33e61d48b4f09f8d679581fc2df19620a21f65b9b8774f9de9cc49ec1bd0c7f6df3dd7883358d9e1cccf6d3e4fd6d620848304c047660abe875fe8b47b2526a510e845c27ff72ad1581f5a4a496743de2fe8730db33672a0361fc4c13df50178bb53818c1aefa089a090ebe37e8dca0a854dd06bb078d69ca173b86981849c0747e481796da2b78d82b20f4c4328e0b75ec62c623d0175ed86c15660f652d2e50a1716177d2b2fe3357fd4dca2c548605519ac35bb97945412dd733b07c9d2d52025357dc8ec4c0c3908197e6cd8eca211b77132fab38603a0b2f3bb478014a4c036220ae5cf68663d7fa86692ddcffdd3a68ec0eb1b45dea081e99854a17bcfe1221808849cfedd932bb64f3fd9cbf6fda757dd3c6abc9626515c09594601a33b5510862dcc4e4fb99866ef1eb0dd1cff1460f4158626dc5485ea308549dadf691c8d2abe3f715afd3d8dceb000000000000000000000000000000000000000000000000000000000006090e11141a","txid":"b096ade4aa526430cc4f8ca92857155bbe982703d15f2b2c3eb377b0c2d0cf32"}}</script>
 <script type="text/plain" id="wordlist">
 abandon
 ability
@@ -2312,7 +2312,8 @@ zone
 zoo
 </script>
 <!-- ML-DSA-65 (FIPS 204): this project's own code, mldsa65.js in the repository, embedded unchanged.
-     Browsers have no built-in ML-DSA. The self-test checks it against fixed answers each time the page opens. -->
+     Browsers have no built-in ML-DSA. The self-test checks it against fixed answers each time the page opens.
+     The Ed25519 half of every key and signature is the browser's own (WebCrypto). -->
 <script id="mldsa">
 "use strict";
 // ML-DSA-65 (FIPS 204) key generation, signing and verification, with the
@@ -2872,18 +2873,45 @@ zoo
   }
   const accountPath = (coinType, account) => `m/44'/${coinType}'/${account}'`;
 
-  // ------------------------------------------------------------------ ML-DSA-65 (mldsa65.js, the script above)
+  // ------------------------------------------------------------------ keys: Ed25519 and ML-DSA-65 together
+  // A key is the pair, a signature is an Ed25519 signature followed by an ML-DSA-65 one, and it is
+  // valid only if both are. Ed25519 is the browser's (WebCrypto); ML-DSA-65 is mldsa65.js, the script above.
   const mldsa = globalThis.HaruhiPQ && globalThis.HaruhiPQ.ml_dsa65;
   const ML_DSA_DOMAIN = te.encode("haruhi-ml-dsa-65-v1|");
-  // `slipKey`: the 32 bytes SLIP-0010 gives for the account's path.
-  async function keypair(slipKey) {
-    const priv = await sha256(concat(ML_DSA_DOMAIN, slipKey)); // the ML-DSA seed = the private key
-    const k = mldsa.keygen(priv);
-    return { priv, secret: k.secretKey, pub: k.publicKey };
+  const ED25519_DOMAIN = te.encode("haruhi-ed25519-v1|");
+  const SIG_DOMAIN = te.encode("haruhi-sig-v1|");
+  const ED25519 = { name: "Ed25519" };
+  const PKCS8_ED25519 = unhex("302e020100300506032b657004220420");
+  const ED_PUB = 32, ED_SIG = 64, PUB_BYTES = 32 + 1952, SIG_BYTES = 64 + 3309;
+  async function ed25519Key(edSeed) {
+    const key = await subtle.importKey("pkcs8", concat(PKCS8_ED25519, edSeed), ED25519, true, ["sign"]);
+    return { key, pub: b64urlDecode((await subtle.exportKey("jwk", key)).x) };
   }
-  // Hedged (fresh randomness each time), as FIPS 204 recommends: two signatures of one message differ.
-  const sign = async (kp, msg) => mldsa.sign(msg, kp.secret);
-  const verify = (pub, msg, sig) => mldsa.verify(sig, msg, pub);
+  // `priv`: the key's 32-byte seed. It is the ML-DSA-65 seed; the Ed25519 seed is one more hash of it.
+  async function keypairFromSeed(priv) {
+    const k = mldsa.keygen(priv);
+    const ed = await ed25519Key(await sha256(concat(ED25519_DOMAIN, priv)));
+    return { priv, edKey: ed.key, secret: k.secretKey, pub: concat(ed.pub, k.publicKey) };
+  }
+  // `slipKey`: the 32 bytes SLIP-0010 gives for the account's path.
+  const keypair = async (slipKey) => keypairFromSeed(await sha256(concat(ML_DSA_DOMAIN, slipKey)));
+  // What both halves sign: the message, tied to the whole public key.
+  const signedBytes = async (pub, msg) => concat(SIG_DOMAIN, await sha256(pub), msg);
+  // The ML-DSA half is hedged (fresh randomness each time), as FIPS 204 recommends: two signatures of one message differ.
+  async function sign(kp, msg) {
+    const m = await signedBytes(kp.pub, msg);
+    return concat(new Uint8Array(await subtle.sign(ED25519, kp.edKey, m)), mldsa.sign(m, kp.secret));
+  }
+  async function verify(pub, msg, sig) {
+    if (pub.length !== PUB_BYTES || sig.length !== SIG_BYTES) return false;
+    const m = await signedBytes(pub, msg);
+    let edOk = false;
+    try {
+      const edPub = await subtle.importKey("raw", pub.slice(0, ED_PUB), ED25519, false, ["verify"]);
+      edOk = await subtle.verify(ED25519, edPub, sig.slice(0, ED_SIG), m);
+    } catch { edOk = false; }
+    return edOk && mldsa.verify(sig.slice(ED_SIG), m, pub.slice(ED_PUB));
+  }
 
   // ------------------------------------------------------------------ bech32m addresses (version 1)
   const BECH32M = 0x2bc830a3;
@@ -3011,6 +3039,12 @@ zoo
         hex(c) === "90046a93de5380a72b5e45010748567d5ea02bbf6522f979e05c0d8d8ca9fffb" &&
         hex(await derivePrivateKey(seed, "m/0'")) === "68e0fe46dfb67e368c75379acec591dad19df3cde26e63b93a8e704f1dade7a3";
     });
+    await check("Ed25519 known answer (RFC 8032 test 1, the browser's WebCrypto)", async () => {
+      const v = VECTORS.ed25519;
+      const ed = await ed25519Key(unhex(v.seed_hex));
+      const sig = new Uint8Array(await subtle.sign(ED25519, ed.key, unhex(v.message_hex)));
+      return hex(ed.pub) === v.public_key_hex && hex(sig) === v.signature_hex;
+    });
     await check("ML-DSA-65 known answer (FIPS 204 key generation)", async () => {
       const k = mldsa.keygen(unhex(VECTORS.ml_dsa_65.seed_hex));
       return k.publicKey.length === 1952 && hex(await sha256(k.publicKey)) === VECTORS.ml_dsa_65.public_key_sha256;
@@ -3019,7 +3053,14 @@ zoo
       const v = VECTORS.ml_dsa_65;
       const k = mldsa.keygen(unhex(v.seed_hex));
       const sig = mldsa.sign(unhex(v.message_hex), k.secretKey, { deterministic: true });
-      return hex(await sha256(sig)) === v.deterministic_signature_sha256 && verify(k.publicKey, unhex(v.message_hex), sig);
+      return hex(await sha256(sig)) === v.deterministic_signature_sha256 && mldsa.verify(sig, unhex(v.message_hex), k.publicKey);
+    });
+    await check("Haruhi key: one seed makes the Ed25519 key and the ML-DSA-65 key", async () => {
+      const v = VECTORS.key;
+      const kp = await keypairFromSeed(unhex(v.seed_hex));
+      return kp.pub.length === PUB_BYTES && hex(kp.pub.slice(0, ED_PUB)) === v.ed25519_public_key_hex &&
+        hex(await sha256(kp.pub.slice(ED_PUB))) === v.ml_dsa_65_public_key_sha256 &&
+        hex(await sha256(kp.pub)) === v.public_key_sha256;
     });
     await check("SHAKE256 known answer (FIPS 202, empty input)", async () =>
       hex(globalThis.HaruhiPQ.shake256(new Uint8Array(0), 32)) ===
@@ -3039,7 +3080,7 @@ zoo
       const kp = await keypair(await derivePrivateKey(seed, v.from_path));
       const payload = te.encode(signingPayload({ ...v, public_key_hex: hex(kp.pub) }));
       const ref = unhex(v.signature_hex);
-      return hex(await sha256(payload)) === v.signing_payload_sha256 && verify(kp.pub, payload, ref) &&
+      return hex(await sha256(payload)) === v.signing_payload_sha256 && (await verify(kp.pub, payload, ref)) &&
         hex(await sha256(concat(payload, ref))) === v.txid;
     });
     await check("Signing: a fresh signature verifies, a changed one does not", async () => {
@@ -3049,17 +3090,28 @@ zoo
       const payload = te.encode(signingPayload(t));
       const tx = await signTransfer(kp, t);
       const sig = unhex(tx.signature_hex);
-      const bad = sig.slice(); bad[7] ^= 1;
       const other = te.encode(signingPayload({ ...t, atoms: t.atoms + 1 }));
-      return sig.length === 3309 && tx.signature_hex !== v.signature_hex && verify(kp.pub, payload, sig) &&
-        !verify(kp.pub, payload, bad) && !verify(kp.pub, other, sig) &&
-        tx.txid === hex(await sha256(concat(payload, sig)));
+      return sig.length === SIG_BYTES && tx.signature_hex !== v.signature_hex && (await verify(kp.pub, payload, sig)) &&
+        !(await verify(kp.pub, other, sig)) && tx.txid === hex(await sha256(concat(payload, sig)));
+    });
+    await check("Signing: a signature needs both halves (Ed25519 and ML-DSA-65)", async () => {
+      const v = VECTORS.transfer;
+      const kp = await keypair(await derivePrivateKey(seed, v.from_path));
+      const payload = te.encode(signingPayload({ ...v, public_key_hex: hex(kp.pub) }));
+      const sig = unhex(v.signature_hex);
+      const badEd = sig.slice(); badEd[7] ^= 1;            // inside the Ed25519 signature
+      const badMl = sig.slice(); badMl[ED_SIG + 7] ^= 1;   // inside the ML-DSA-65 signature
+      const m = await signedBytes(kp.pub, payload);
+      return !(await verify(kp.pub, payload, badEd)) && !(await verify(kp.pub, payload, badMl)) &&
+        !(await verify(kp.pub.slice(ED_PUB), payload, sig.slice(ED_SIG))) &&  // an ML-DSA key alone is not a key
+        mldsa.verify(sig.slice(ED_SIG), m, kp.pub.slice(ED_PUB)) &&          // each half signs the same bytes,
+        !mldsa.verify(sig.slice(ED_SIG), payload, kp.pub.slice(ED_PUB));     // and not the bare payload
     });
     await check("Address check rejects a wrong network and a typo", async () => {
       const a = VECTORS.accounts[0].address;
       return decodeAddress("testhrh", a) === null && decodeAddress("haruhi", a.slice(0, -1) + (a.endsWith("q") ? "p" : "q")) === null;
     });
-    await check("Address check rejects an old Ed25519 (version 0) address", async () =>
+    await check("Address check rejects an old Ed25519-only (version 0) address", async () =>
       decodeAddress("haruhi", "haruhi1qehl7hqvxyn32q7ks3nw4kgf9zm32cp3vl5946j") === null);
     return results;
   }

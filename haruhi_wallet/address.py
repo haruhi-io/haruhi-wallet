@@ -1,10 +1,11 @@
 """Haruhi addresses: bech32m (prefix `haruhi` on mainnet, `testhrh` on testnet) of a public key hash.
 
 An address is version 1 (`haruhi1p…`) and holds the full 32-byte SHA-256 of
-an ML-DSA-65 public key. Both parts are post-quantum: the signature scheme
-resists Shor's algorithm, and a 256-bit hash keeps 128 bits against Grover's
-search. No other key type has an address: the version 0 addresses of the
-early Ed25519 testnet (`testhrh1q…`) are rejected everywhere.
+a public key: the Ed25519 key followed by the ML-DSA-65 key (keys.py).
+Both parts are post-quantum: the ML-DSA half of every signature resists
+Shor's algorithm, and a 256-bit hash keeps 128 bits against Grover's search.
+No other key type has an address: the version 0 addresses of the early
+Ed25519-only testnet (`testhrh1q…`) are rejected everywhere.
 """
 
 from __future__ import annotations
@@ -30,16 +31,16 @@ class AddressError(ValueError):
 
 
 def pubkey_hash(public_key: bytes) -> bytes:
-    """What an address commits to: the SHA-256 of an ML-DSA-65 public key.
+    """What an address commits to: the SHA-256 of a public key (both halves).
 
-    Anything else (an old Ed25519 key, garbage) gets a 20-byte hash, which
+    Anything else (an Ed25519 or ML-DSA key alone, garbage) gets a 20-byte hash, which
     no valid address holds, so it can never claim an address."""
     digest = hashlib.sha256(public_key).digest()
     return digest if len(public_key) == PUBLIC_KEY_BYTES else digest[:20]
 
 
 def pubkey_to_address(public_key_hex: str) -> str:
-    """The address of a wallet key. A key that is not ML-DSA-65 gets a
+    """The address of a wallet key. A key of any other size gets a
     version 0 string that `is_valid_address` rejects, instead of an error,
     so callers comparing addresses need no special case."""
     prog = pubkey_hash(bytes.fromhex(public_key_hex))

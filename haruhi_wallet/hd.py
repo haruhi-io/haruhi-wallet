@@ -1,4 +1,4 @@
-"""Key derivation from the seed phrase: SLIP-0010, then ML-DSA-65.
+"""Key derivation from the seed phrase: SLIP-0010, then Ed25519 + ML-DSA-65.
 
 SLIP-0010 (the hardened-only form of BIP-32, with its "ed25519 seed" master
 key) turns the seed and a path into 32 bytes. Every step is hardened, so the
@@ -7,9 +7,10 @@ break. Haruhi accounts use the BIP-44 layout m/44'/<coin_type>'/<account>'
 (one key per account), with coin_type from haruhi_network.py: 1031 on mainnet,
 1 on testnet and regtest.
 
-The account's ML-DSA-65 seed is sha256("haruhi-ml-dsa-65-v1|" + those 32
-bytes). The tag keeps it apart from the Ed25519 key other software would
-make from the same path.
+The account's key seed is sha256("haruhi-ml-dsa-65-v1|" + those 32 bytes).
+It is the ML-DSA-65 seed, and keys.py makes the Ed25519 half from it with
+one more hash. The tag keeps both apart from the Ed25519 key other software
+would make from the same path.
 """
 
 from __future__ import annotations
@@ -65,7 +66,7 @@ def account_path(coin_type: int, account: int) -> str:
 
 
 def key_seed(seed: bytes, path: str) -> bytes:
-    """The 32-byte ML-DSA-65 seed (the private key) of the account at `path`."""
+    """The 32-byte key seed (the private key) of the account at `path`."""
     return hashlib.sha256(_ML_DSA_65_DOMAIN + derive_private_key(seed, path)).digest()
 
 

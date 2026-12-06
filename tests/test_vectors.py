@@ -15,6 +15,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+
 from haruhi_wallet import bip39, hd
 from haruhi_wallet.address import pubkey_to_address
 from haruhi_wallet.keys import generate_keypair, sign_message, verify_message
@@ -28,9 +31,25 @@ class VectorTests(unittest.TestCase):
     def setUp(self) -> None:
         self.seed = bip39.mnemonic_to_seed(VECTORS["mnemonic"], VECTORS["passphrase"])
 
+    def test_ed25519_known_answer(self) -> None:
+        # RFC 8032, section 7.1, test 1.
+        v = VECTORS["ed25519"]
+        key = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(v["seed_hex"]))
+        self.assertEqual(key.public_key().public_bytes_raw().hex(), v["public_key_hex"])
+        self.assertEqual(key.sign(bytes.fromhex(v["message_hex"])).hex(), v["signature_hex"])
+
     def test_ml_dsa_65_known_answer(self) -> None:
         v = VECTORS["ml_dsa_65"]
+        public_key = MLDSA65PrivateKey.from_seed_bytes(bytes.fromhex(v["seed_hex"])).public_key().public_bytes_raw()
+        self.assertEqual(hashlib.sha256(public_key).hexdigest(), v["public_key_sha256"])
+
+    def test_key_known_answer(self) -> None:
+        # One seed makes both halves; the public key is the Ed25519 key, then the ML-DSA-65 key.
+        v = VECTORS["key"]
         kp = generate_keypair(bytes.fromhex(v["seed_hex"]))
+        self.assertEqual(len(kp.public_key), 32 + 1952)
+        self.assertEqual(kp.public_key[:32].hex(), v["ed25519_public_key_hex"])
+        self.assertEqual(hashlib.sha256(kp.public_key[32:]).hexdigest(), v["ml_dsa_65_public_key_sha256"])
         self.assertEqual(hashlib.sha256(kp.public_key).hexdigest(), v["public_key_sha256"])
 
     def test_accounts(self) -> None:
@@ -57,7 +76,7 @@ class VectorTests(unittest.TestCase):
             )
             payload = tx.signing_payload()
             self.assertEqual(hashlib.sha256(payload).hexdigest(), v["signing_payload_sha256"])
-            # The reference signature (ML-DSA signing is hedged, so it can't be reproduced, only verified).
+            # The reference signature (the ML-DSA half is hedged, so it can't be reproduced, only verified).
             tx.signature_hex = v["signature_hex"]
             tx.txid = tx.compute_txid()
             self.assertEqual(tx.txid, v["txid"])

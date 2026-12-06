@@ -38,11 +38,11 @@ class WalletTests(unittest.TestCase):
             store2 = WalletStore(Path(tmp) / "wallet.json")
             self.assertEqual(store2.get(label="miner").address, acct.address)
 
-    def test_keys_are_ml_dsa_65(self) -> None:
+    def test_keys_are_ed25519_plus_ml_dsa_65(self) -> None:
         kp = gen_kp()
-        self.assertEqual((len(kp.private_key), len(kp.public_key)), (32, 1952))
+        self.assertEqual((len(kp.private_key), len(kp.public_key)), (32, 32 + 1952))
         sig = sign_message(kp, b"hello haruhi")
-        self.assertEqual(len(sig), 3309)
+        self.assertEqual(len(sig), 64 + 3309)
         self.assertTrue(verify_message(kp.public_key_hex, b"hello haruhi", sig))
         self.assertFalse(verify_message(kp.public_key_hex, b"tampered", sig))
         self.assertFalse(verify_message(kp.public_key_hex, b"hello haruhi", sig[:-1]))
@@ -53,18 +53,59 @@ class WalletTests(unittest.TestCase):
         self.assertTrue(verify_message(kp.public_key_hex, b"hello haruhi", again))
 
     def test_known_answer(self) -> None:
-        # ML-DSA-65 key generation is fixed by FIPS 204: the same seed must
-        # give the same public key in every implementation (the public
-        # haruhi-wallet repo and its offline HTML wallet must match it too).
+        # Key generation is fixed (RFC 8032, FIPS 204, and the seed rule in
+        # keys.py): the same seed must give the same public key in
+        # every implementation (the public haruhi-wallet repo and its offline
+        # HTML wallet must match it too).
         kp = gen_kp(bytes(32))
-        digest = "085ba380ff386dd52e42349c6eb88489d6058ea541a4e3fb0dce9a3fd1f7a911"
+        self.assertEqual(kp.public_key[:32].hex(), "af2e961465f039f8ad7978cadcb3bfb0694bfbe88e7c32b4ef1e725c64070a47")
+        # The ML-DSA-65 half is the FIPS 204 key of the seed itself.
+        self.assertEqual(hashlib.sha256(kp.public_key[32:]).hexdigest(),
+                         "085ba380ff386dd52e42349c6eb88489d6058ea541a4e3fb0dce9a3fd1f7a911")
+        digest = "f0c1c1ac47d1091f4b58469027b807c6603131e29b13d50549f63b645e004e40"
         self.assertEqual(hashlib.sha256(kp.public_key).hexdigest(), digest)
         with mock.patch.dict(os.environ, {"NETWORK": "mainnet"}):
             addr = pubkey_to_address(kp.public_key_hex)
             self.assertTrue(addr.startswith("haruhi1p"))
             self.assertEqual(address_payload(addr).hex(), digest)
 
-    def test_ed25519_keys_are_rejected(self) -> None:
+    def test_both_halves_must_verify(self) -> None:
+        kp, msg = gen_kp(), b"hello haruhi"
+        sig = sign_message(kp, msg)
+        ed_sig, ml_sig = sig[:64], sig[64:]
+        other = sign_message(kp, b"something else")
+        # A forger who can make one half (a quantum computer the Ed25519 one,
+        # a lattice break the ML-DSA one) still needs the other.
+        self.assertFalse(verify_message(kp.public_key_hex, msg, other[:64] + ml_sig))
+        self.assertFalse(verify_message(kp.public_key_hex, msg, ed_sig + other[64:]))
+        self.assertFalse(verify_message(kp.public_key_hex, msg, bytes(64) + ml_sig))
+        self.assertFalse(verify_message(kp.public_key_hex, msg, ed_sig + bytes(3309)))
+        self.assertTrue(verify_message(kp.public_key_hex, msg, ed_sig + ml_sig))
+
+    def test_halves_are_tied_to_the_whole_key(self) -> None:
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PublicKey
+
+        a, b, msg = gen_kp(), gen_kp(), b"hello haruhi"
+        sig_a, sig_b = sign_message(a, msg), sign_message(b, msg)
+        # Two keys signed the same message: their halves can't be joined into
+        # a signature under a key made of a's Ed25519 half and b's ML-DSA half.
+        mixed_key = (a.public_key[:32] + b.public_key[32:]).hex()
+        self.assertFalse(verify_message(mixed_key, msg, sig_a[:64] + sig_b[64:]))
+        # Neither half is a plain signature of the message.
+        with self.assertRaises(Exception):
+            Ed25519PublicKey.from_public_bytes(a.public_key[:32]).verify(sig_a[:64], msg)
+        with self.assertRaises(Exception):
+            MLDSA65PublicKey.from_public_bytes(a.public_key[32:]).verify(sig_a[64:], msg)
+
+    def test_single_scheme_keys_are_rejected(self) -> None:
+        from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+
+        # An ML-DSA-65 key alone, with a genuine ML-DSA-65 signature.
+        ml = MLDSA65PrivateKey.from_seed_bytes(bytes(32))
+        ml_pub = ml.public_key().public_bytes_raw().hex()
+        self.assertFalse(verify_message(ml_pub, b"", ml.sign(b"")))
+        self.assertFalse(is_valid_address(pubkey_to_address(ml_pub)))
         # A 32-byte Ed25519 public key with a genuine Ed25519 signature (RFC 8032 test 1).
         pub = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
         sig = bytes.fromhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155"

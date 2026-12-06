@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "haruhi-wallet"
 version = "0.2.0"
-description = "Wallet for Haruhi (HRH): BIP-39 seed phrases, post-quantum ML-DSA-65 keys at m/44'/1031'/n', bech32m haruhi1 addresses, signed transfers."
+description = "Wallet for Haruhi (HRH): BIP-39 seed phrases, post-quantum Ed25519 + ML-DSA-65 keys at m/44'/1031'/n', bech32m haruhi1 addresses, signed transfers."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
