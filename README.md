@@ -63,7 +63,7 @@ for SHA-256, HMAC-SHA512, PBKDF2 and Ed25519, and loads no outside code. The BIP
 list is embedded and checked against its official SHA-256.
 
 Browsers have no built-in ML-DSA, so the file carries its own: [`mldsa65.js`](mldsa65.js),
-about 400 lines written for this wallet from FIPS 204 and FIPS 202, with no
+about 450 lines written for this wallet from FIPS 204 and FIPS 202, with no
 dependencies. The HTML file embeds it unchanged in its `<script id="mldsa">` block,
 and a test fails if the two ever differ. Nothing in the page comes from a third party.
 
@@ -87,10 +87,19 @@ How `mldsa65.js` is checked:
   signatures that must be accepted, and 167 invalid ones plus 9 bad keys or
   contexts that must be refused. All pass. The HashML-DSA cases are skipped,
   because the wallet does not use that variant.
-- **Against OpenSSL on altered input.** In an eight-minute differential run,
-  363,096 altered signatures and about 112,000 altered keys, lengths and
-  messages got the same verdict from this code and from OpenSSL every time,
-  and no altered signature was accepted. This run is not in the repository.
+- **Against OpenSSL on altered input.** `tests/fuzz_vs_openssl.py` alters valid
+  signatures, keys and messages (bit flips, boundary values in c~, z and the
+  hints, wrong lengths) and asks both implementations about each one. It also
+  makes genuine signatures at the exact edges of the rules, which altering
+  bytes can't reach: the largest z coefficient one under the bound and exactly
+  at it, and exactly omega and omega + 1 hints. In an eight-minute run,
+  204,780 altered signatures, 44,909 altered keys and 45,218 altered messages
+  got the same verdict from both every time, none was accepted, and all 60
+  edge-case signatures were accepted or refused as FIPS 204 requires. Run it
+  with `python tests/fuzz_vs_openssl.py` (needs Node and `cryptography` 51 or
+  newer); a two-minute run is part of CI. It was checked against deliberately
+  broken copies of this code: a missing hint-padding check and an off-by-one
+  in the z bound or the hint limit were each caught.
 
 ### Check it yourself
 

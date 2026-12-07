@@ -29,3 +29,5 @@ jobs:
         run: python -m unittest discover -s tests -t . -v
       - name: mldsa65.js against NIST ACVP and Wycheproof
         run: node tests/public_vectors.cjs
+      - name: mldsa65.js against OpenSSL on altered input (2 minutes)
+        run: python tests/fuzz_vs_openssl.py --minutes 2
