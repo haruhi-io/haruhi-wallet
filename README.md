@@ -185,7 +185,7 @@ your funds in cold storage instead.
 |---|---|
 | Seed phrase | [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki), English word list, empty passphrase |
 | Key type | Ed25519 ([RFC 8032](https://www.rfc-editor.org/rfc/rfc8032)) and ML-DSA-65 ([FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)) together. Private key: a 32-byte seed. Public key: the Ed25519 key ‖ the ML-DSA-65 key, 32 + 1,952 = 1,984 bytes. Signature: the Ed25519 signature ‖ the ML-DSA-65 signature, 64 + 3,309 = 3,373 bytes, valid only if both are. |
-| Derivation | [SLIP-0010](https://github.com/satoshilabs/slips/blob/master/slip-0010.md) (master key `ed25519 seed`, every step hardened) gives 32 bytes for the path. The key seed is SHA-256(`haruhi-ml-dsa-65-v1\|` ‖ those bytes). It is the ML-DSA-65 seed; the Ed25519 seed is SHA-256(`haruhi-ed25519-v1\|` ‖ key seed). |
+| Derivation | [SLIP-0010](https://github.com/satoshilabs/slips/blob/master/slip-0010.md) (master key `ed25519 seed`, every step hardened) gives 32 bytes for the path. Those bytes are the key seed (the private key). Each half comes from it side by side, neither from the other: the ML-DSA-65 seed is SHA-256(`haruhi-ml-dsa-65-v1\|` ‖ key seed), the Ed25519 seed is SHA-256(`haruhi-ed25519-v1\|` ‖ key seed). |
 | Path | `m/44'/1031'/<account>'` on mainnet ([SLIP-0044](https://github.com/satoshilabs/slips/blob/master/slip-0044.md) coin type **1031**), `m/44'/1'/<account>'` on testnet and regtest |
 | Address | bech32m ([BIP-350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)) with version 1. The program is the 32 bytes of SHA-256(public key). |
 | Address prefix | `haruhi` on mainnet (`haruhi1p…`), `testhrh` on testnet and regtest ([SLIP-0173](https://github.com/satoshilabs/slips/blob/master/slip-0173.md)) |
@@ -211,15 +211,15 @@ Seed phrase `abandon abandon abandon abandon abandon abandon abandon abandon aba
 
 | Network | Path | SHA-256 of the public key | Address |
 |---|---|---|---|
-| mainnet | `m/44'/1031'/0'` | `39a75d0c70b0ce0a472ced3b152b1480c0ea0a55b2d9601119f0ce1951876e6b` | `haruhi1p8xn46rrskr8q53eva5a322c5srqw5zj4ktvkqyge7r8pj5v8de4sy5cpdh` |
-| mainnet | `m/44'/1031'/1'` | `5dd67fc575e2df490b45c697f370eba1f4c826e62aaba5da6ef62fc520a79eb0` | `haruhi1ptht8l3t4ut05jz69c6tlxu8t586vsfhx9246tknw7chu2g98n6cq6cedmc` |
-| testnet | `m/44'/1'/0'` | `576cadccdfd00e5e0d95d477f807dc90c8524fc5242ff101943913358b9e80a5` | `testhrh1p2ak2mnxl6q89urv463mlsp7ujry9yn79yshlzqv58yfntzu7szjs6vtw9a` |
+| mainnet | `m/44'/1031'/0'` | `69e6b0cc63cc61562acb7f07e2db5a7c2772d834cbda28b9d80b9ea1d5ae75f3` | `haruhi1pd8ntpnrre3s4v2kt0ur79k660snh9kp5e0dz3wwcpw02r4dwwhesj4yt4e` |
+| mainnet | `m/44'/1031'/1'` | `23ee4055afd421b68e50e44af7f49ea52398d899218bbe1a38f78320d4173af2` | `haruhi1py0hyq4d06ssmdrjsu3900ay7553e3kyeyx9mux3c77pjp4qh8teq6j6n2h` |
+| testnet | `m/44'/1'/0'` | `0853f9f2638768e5f62268b455a628e78b4557aa6ed1cf7257417eabb91667f5` | `testhrh1pppflnunrsa5wta3zdz69tf3gu79524a2dmgu7ujhg9l2hwgkvl6s4tl03c` |
 
 The all-zero key seed gives the Ed25519 public key
 `af2e961465f039f8ad7978cadcb3bfb0694bfbe88e7c32b4ef1e725c64070a47`, an ML-DSA-65 public key whose SHA-256 is
-`085ba380ff386dd52e42349c6eb88489d6058ea541a4e3fb0dce9a3fd1f7a911` (plain FIPS 204 key
-generation from that seed), and a whole public key whose SHA-256 is
-`f0c1c1ac47d1091f4b58469027b807c6603131e29b13d50549f63b645e004e40`.
+`b18b66c2e51ce0f8daa6d324828d0852826528e0e414d6beecdf835987572d05` (FIPS 204 key
+generation from SHA-256(`haruhi-ml-dsa-65-v1|` ‖ that seed)), and a whole public key whose SHA-256 is
+`c872e0ea67c34fa89c25a6ab44224cbc47a770e0e76b297767f84c7d4a6c10dc`.
 
 The full set, including private keys and a signed transfer, is in
 [`tests/vectors.json`](tests/vectors.json). The Python tests and the HTML
