@@ -1,7 +1,8 @@
-"""Minimal Bech32 (BIP-0173) and Bech32m (BIP-0350) for Haruhi addresses — no BTC dependency.
+"""Bech32 (BIP-0173) and Bech32m (BIP-0350) address checksums.
 
-As in Bitcoin, version 0 addresses use the Bech32 checksum and version 1 and
-up use Bech32m. An address with the other checksum is rejected.
+This is an error-detecting code for mistyped addresses, not a hash and not a
+signature. Version 0 uses the Bech32 constant; version 1 and up use Bech32m.
+An address with the other checksum is rejected.
 """
 
 from __future__ import annotations

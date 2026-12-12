@@ -7,172 +7,63 @@ valid. A quantum computer breaks the ECDSA, Schnorr and Ed25519 signatures most
 coins use, but not ML-DSA. ML-DSA is much newer, and if it turned out to have a
 flaw, Ed25519 would still hold. Forging a Haruhi signature takes breaking both.
 
-The wallet comes in two forms that derive the same keys and addresses:
+SHA-256, SHA-512, HMAC-SHA512, and PBKDF2 come from Python's `hashlib`.
+Ed25519 and ML-DSA-65 come from the [`cryptography`](https://cryptography.io)
+package. Both call OpenSSL. This repository does not implement a hash or a
+signature.
 
-| | What it is | Use it for |
-|---|---|---|
-| [`haruhi-wallet.html`](haruhi-wallet.html) | One self-contained HTML file. No installs, no network access. | Cold storage: create a seed phrase offline, print a paper wallet, check a backup, sign transfers offline |
-| [`haruhi_wallet/`](haruhi_wallet/) | Python package and `haruhi-wallet` command | Everyday use against a node: balance, send, history |
-| [`mldsa65.js`](mldsa65.js) | The ML-DSA-65 code the HTML file embeds | Reading and checking it on its own |
+Bech32m here is the [BIP-350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)
+checksum: it catches a mistyped address, and it is not a hash. The signing
+payload is the transfer's canonical JSON, which is the message those OpenSSL
+signatures cover.
+
+The wallet is the `haruhi-wallet` command in [`haruhi_wallet/`](haruhi_wallet/):
+
+| Command | Use it for |
+|---|---|
+| `cold new`, `cold show`, `cold sign` | Cold storage on a machine that stays offline. Creates a seed phrase, checks a paper backup, and signs a transfer. Writes no wallet file and opens no network connection |
+| `broadcast` | Send that signed JSON from an online computer. Reads no wallet file |
+| `create`, `restore`, `send`, `balance`, `history` | Everyday use against a node. The wallet file holds the seed phrase in plaintext |
 
 > Haruhi is pre-launch. There is no public network yet and no coins in
 > circulation. Mainnet addresses can be made today and will be valid at launch.
 
-## Offline HTML wallet (cold storage)
+## Cold storage
 
-1. Download `haruhi-wallet.html` and `SHA256SUMS` from the
-   [latest release](https://github.com/haruhi-io/haruhi-wallet/releases/latest),
-   and check the file before you use it (see [Verify the download](#verify-the-download)).
-2. Move it to a computer that is offline (or will never connect), and open it in
-   a current browser (Chrome, Edge, Firefox or Safari).
-3. The page runs a self-test against the reference vectors below every time it
-   opens. Its buttons stay disabled unless every check passes.
-4. **New wallet** makes a 24-word seed phrase and its addresses. Write the words
-   on paper, or use **Print paper wallet** with a printer that is not networked.
-5. Clear the page, open **Check a seed phrase**, type the words back in and make
-   sure you get the same addresses. Only then send coins to them.
-6. To spend, look up the address's next nonce on an online computer
-   (`GET <node>/wallet/nonce/<address>`). Then use **Sign a transfer** offline and
-   carry the signed JSON back to broadcast it:
-   `curl -X POST <node>/tx/send -H "Content-Type: application/json" -d @tx.json`.
-   The signed JSON contains no secret.
-
-### Verify the download
-
-Put `haruhi-wallet.html` and `SHA256SUMS` in the same folder, then run:
+Use a computer that is offline (or will never connect). Install the package
+there once, from a copy you checked, before you disconnect it. Set
+`NETWORK=mainnet` (or `testnet`). The default is `regtest`, which makes
+`testhrh1…` addresses.
 
 ```bash
-sha256sum --ignore-missing -c SHA256SUMS          # Linux
-shasum -a 256 --ignore-missing -c SHA256SUMS      # macOS
+pip install .                      # Python 3.10+, cryptography 51+ (OpenSSL with ML-DSA)
+export NETWORK=mainnet
+haruhi-wallet cold new             # prints a 24-word phrase and account 0's address. Writes nothing
+haruhi-wallet cold show            # type the words back in; the addresses must match
 ```
 
-```powershell
-# Windows PowerShell: the two hashes must be identical
-(Get-FileHash haruhi-wallet.html -Algorithm SHA256).Hash.ToLower()
-Select-String haruhi-wallet.html SHA256SUMS
+Write the words on paper. `cold new` and `cold show` do not save a wallet
+file. Clear the terminal after you have the words on paper.
+
+To spend, look up the address's next nonce on an online computer
+(`GET <node>/wallet/nonce/<address>`). On the offline computer:
+
+```bash
+haruhi-wallet cold sign --to haruhi1… --coins 1.5 --fee-coins 0.00001 --nonce 0
 ```
 
-The output must say `haruhi-wallet.html: OK` (or show the same hash twice). If it
-doesn't, delete the file and don't use it. The file in a release is byte-for-byte
-the one in the git tag of the same version, so you can also compare it with
-`git show v<version>:haruhi-wallet.html`.
+Omit `--phrase` and type the words at the prompt, so they stay out of shell
+history. The command prints signed JSON and does not broadcast it. The JSON
+contains no seed and no private key. Carry it to an online computer:
 
-The page's Content Security Policy is `connect-src 'none'`, so it cannot send
-anything anywhere, even if it is opened online. It uses the browser's WebCrypto
-for SHA-256, HMAC-SHA512, PBKDF2 and Ed25519, and loads no outside code. The BIP-39 word
-list is embedded and checked against its official SHA-256.
+```bash
+haruhi-wallet broadcast --file tx.json --chain http://<node>:8332
+```
 
-Browsers have no built-in ML-DSA, so the file carries its own: [`mldsa65.js`](mldsa65.js),
-about 450 lines written for this wallet from FIPS 204 and FIPS 202, with no
-dependencies. The HTML file embeds it unchanged in its `<script id="mldsa">` block,
-and a test fails if the two ever differ. Nothing in the page comes from a third party.
+`broadcast` checks the signature before it sends, and it does not read a
+wallet file. `curl -X POST <node>/tx/send` with that JSON does the same job.
 
-The Ed25519 half of every key and signature is the browser's own. The page
-checks it against the first test vector of RFC 8032 each time it opens, and
-checks that a signature with either half changed is refused.
-
-How `mldsa65.js` is checked:
-
-- **Against OpenSSL.** `tests/test_mldsa_js.py` runs it under Node next to
-  OpenSSL's ML-DSA, which the Python wallet uses: random seeds must give the same
-  public keys, and each side must verify the other's signatures and reject
-  changed ones.
-- **Against fixed answers.** Key generation and deterministic signing each have
-  one right answer for a given seed. Both are in `tests/vectors.json`, and the
-  page checks them, and a SHAKE256 answer from FIPS 202, each time it opens.
-- **Against the public test cases.** NIST publishes test vectors for FIPS 204
-  (ACVP), and Project Wycheproof publishes edge cases built to catch known
-  mistakes. `tests/public_vectors.cjs` runs every ML-DSA-65 case from both:
-  25 key generations, 264 signatures that must match byte for byte, 88 valid
-  signatures that must be accepted, and 167 invalid ones plus 9 bad keys or
-  contexts that must be refused. All pass. The HashML-DSA cases are skipped,
-  because the wallet does not use that variant.
-- **Against OpenSSL on altered input.** `tests/fuzz_vs_openssl.py` alters valid
-  signatures, keys and messages (bit flips, boundary values in c~, z and the
-  hints, wrong lengths) and asks both implementations about each one. It also
-  makes genuine signatures at the exact edges of the rules, which altering
-  bytes can't reach: the largest z coefficient one under the bound and exactly
-  at it, and exactly omega and omega + 1 hints. In an eight-minute run,
-  204,780 altered signatures, 44,909 altered keys and 45,218 altered messages
-  got the same verdict from both every time, none was accepted, and all 60
-  edge-case signatures were accepted or refused as FIPS 204 requires. Run it
-  with `python tests/fuzz_vs_openssl.py` (needs Node and `cryptography` 51 or
-  newer); a two-minute run is part of CI. It was checked against deliberately
-  broken copies of this code: a missing hint-padding check and an off-by-one
-  in the z bound or the hint limit were each caught.
-
-### Check it yourself
-
-You do not have to take the numbers above on trust. The check is one file,
-[`tests/public_vectors.cjs`](tests/public_vectors.cjs), and needs only
-[Node.js](https://nodejs.org) 18 or newer. Nothing else is installed.
-
-1. Get the code:
-
-   ```bash
-   git clone https://github.com/haruhi-io/haruhi-wallet
-   cd haruhi-wallet
-   ```
-
-2. Run the check:
-
-   ```bash
-   node tests/public_vectors.cjs
-   ```
-
-   It downloads six test files (about 17 MB) into your temp folder, from fixed
-   commits of [NIST's](https://github.com/usnistgov/ACVP-Server) and
-   [Wycheproof's](https://github.com/C2SP/wycheproof) repositories, and refuses
-   any file whose SHA-256 differs from the one written in the script. To keep
-   the files somewhere else, or to run offline with files you fetched
-   yourself, give a folder: `node tests/public_vectors.cjs path/to/folder`.
-
-3. Read the result. It takes under a minute and ends like this:
-
-   ```text
-   {
-     "nist_acvp": {
-       "key_generation": 25,
-       "signatures_matched": 90,
-       "valid_accepted": 9,
-       "invalid_refused": 36,
-       "skipped_prehash": 45
-     },
-     "wycheproof": {
-       "valid_accepted": 79,
-       "invalid_refused": 131,
-       "signatures_matched": 174,
-       "bad_keys_or_contexts_refused": 9
-     },
-     "failures": []
-   }
-   PASSED: every case
-   ```
-
-   Any failed case is listed under `failures`, the last line reads `FAILED`,
-   and the exit code is 1. If your counts differ from these, or anything
-   fails, please open an issue.
-
-What this shows: for every public ML-DSA-65 case, the wallet's code produces
-exactly the keys and signatures the standard requires, accepts the valid
-signatures, and refuses the invalid ones. To confirm the HTML wallet runs this
-same code, compare `mldsa65.js` with the `<script id="mldsa">` block in
-`haruhi-wallet.html`; `tests/test_mldsa_js.py` fails if they differ.
-
-The same command, and the Python tests, run on GitHub's machines on every push
-([`.github/workflows/tests.yml`](.github/workflows/tests.yml)). The logs are
-public under the repository's
-[Actions tab](https://github.com/haruhi-io/haruhi-wallet/actions/workflows/tests.yml).
-
-### What has not been done
-
-It has not had an independent security audit. JavaScript cannot promise
-constant-time arithmetic, and timing has not been measured. The tests above
-were written by the same author as the code; the expected answers in the
-public cases were not. Use the page as intended: offline, on a computer
-nobody else can measure.
-
-## Python wallet
+## Hot wallet
 
 ```bash
 pip install .                      # Python 3.10+, cryptography 51+
@@ -214,6 +105,10 @@ signatures and two different transaction ids. Both are valid; the nonce lets onl
 Version 0.1 of this wallet used Ed25519 keys alone and `haruhi1q…` addresses. Those are not valid any more.
 A 0.1 seed phrase still works: restore it to get the post-quantum accounts of the same paths.
 
+Version 0.4 removed the HTML cold wallet and the Keccak and ML-DSA code it
+carried. Cold storage is `haruhi-wallet cold`. Seed phrases and derivation
+paths are unchanged from 0.3, so the addresses are the same.
+
 ## Test vectors
 
 Seed phrase `abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about`, no passphrase:
@@ -231,12 +126,10 @@ generation from SHA-256(`haruhi-ml-dsa-65-v1|` ‖ that seed)), and a whole publ
 `c872e0ea67c34fa89c25a6ab44224cbc47a770e0e76b297767f84c7d4a6c10dc`.
 
 The full set, including private keys and a signed transfer, is in
-[`tests/vectors.json`](tests/vectors.json). The Python tests and the HTML
-self-test both check against it, and a test fails if the copy embedded in the
-HTML file drifts from it.
+[`tests/vectors.json`](tests/vectors.json). The tests check the wallet against it.
 
 ```bash
-python -m unittest discover -s tests -t .    # the JavaScript cross-checks need node on PATH
+python -m unittest discover -s tests -t .
 ```
 
 **Never send coins to the test-vector addresses.** Their private keys are public.

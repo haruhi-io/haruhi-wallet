@@ -1,8 +1,7 @@
 """Fixed test vectors: seed phrase -> keys -> addresses -> a signed transfer.
 
-tests/vectors.json is the reference. haruhi-wallet.html embeds the same
-vectors and checks itself against them every time it opens; the last test
-here makes sure the two copies never drift apart.
+tests/vectors.json is the reference. The Python wallet checks itself against
+these on every test run.
 """
 
 from __future__ import annotations
@@ -10,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -89,12 +87,6 @@ class VectorTests(unittest.TestCase):
             tx.txid = tx.compute_txid()
             self.assertNotEqual(tx.txid, v["txid"])
             self.assertTrue(verify_transfer(tx).ok)
-
-    def test_html_embeds_the_same_vectors(self) -> None:
-        html = (ROOT / "haruhi-wallet.html").read_text(encoding="utf-8")
-        m = re.search(r'<script type="application/json" id="vectors">(.*?)</script>', html, re.S)
-        self.assertIsNotNone(m, "haruhi-wallet.html has no embedded vectors block")
-        self.assertEqual(json.loads(m.group(1)), VECTORS)
 
 
 if __name__ == "__main__":

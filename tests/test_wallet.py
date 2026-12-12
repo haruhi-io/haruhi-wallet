@@ -54,9 +54,7 @@ class WalletTests(unittest.TestCase):
 
     def test_known_answer(self) -> None:
         # Key generation is fixed (RFC 8032, FIPS 204, and the seed rule in
-        # keys.py): the same seed must give the same public key in
-        # every implementation (the public haruhi-wallet repo and its offline
-        # HTML wallet must match it too).
+        # keys.py): the same seed must give this public key.
         kp = gen_kp(bytes(32))
         self.assertEqual(kp.public_key[:32].hex(), "af2e961465f039f8ad7978cadcb3bfb0694bfbe88e7c32b4ef1e725c64070a47")
         # The ML-DSA-65 half is the FIPS 204 key of sha256("haruhi-ml-dsa-65-v1|" + seed).

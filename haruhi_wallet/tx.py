@@ -25,6 +25,7 @@ class TransferTx(BaseModel):
     created_at: float = Field(default_factory=time.time)
 
     def signing_payload(self) -> bytes:
+        """Canonical JSON of the transfer. This is the message; SHA-256 and the signatures are OpenSSL."""
         body = {
             "from_address": self.from_address,
             "to_address": self.to_address,
@@ -54,6 +55,7 @@ def build_signed_transfer(
     atoms: int,
     nonce: int,
     fee_atoms: int = 0,
+    created_at: float | None = None,
 ) -> TransferTx:
     if atoms <= 0:
         raise ValueError("atoms must be positive")
@@ -64,14 +66,17 @@ def build_signed_transfer(
     if pubkey_hash(keypair.public_key) != address_payload(from_address):
         raise AddressError("keypair does not match from_address")
 
-    tx = TransferTx(
-        from_address=from_address,
-        to_address=to_address,
-        atoms=atoms,
-        fee_atoms=fee_atoms,
-        nonce=nonce,
-        public_key_hex=keypair.public_key_hex,
-    )
+    fields: dict = {
+        "from_address": from_address,
+        "to_address": to_address,
+        "atoms": atoms,
+        "fee_atoms": fee_atoms,
+        "nonce": nonce,
+        "public_key_hex": keypair.public_key_hex,
+    }
+    if created_at is not None:
+        fields["created_at"] = created_at
+    tx = TransferTx(**fields)
     sig = sign_message(keypair, tx.signing_payload())
     tx.signature_hex = sig.hex()
     tx.txid = tx.compute_txid()
