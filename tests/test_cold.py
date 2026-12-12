@@ -61,12 +61,34 @@ class ColdTests(unittest.TestCase):
             signed["atoms"] = 1
             self.assertFalse(verify_transfer(TransferTx.model_validate(signed)).ok)
 
-    def test_cli_show_and_broadcast_refusal(self) -> None:
-        buf = StringIO()
-        with mock.patch.dict(os.environ, {"NETWORK": "mainnet"}), mock.patch("sys.stdout", buf):
-            main(["cold", "show", "--phrase", PHRASE, "--accounts", "1"])
-        shown = json.loads(buf.getvalue())
-        self.assertEqual(shown["accounts"][0]["address"], VECTORS["accounts"][0]["address"])
+    def test_cli_prompts_for_show_sign_and_refuses_a_bad_broadcast(self) -> None:
+        show_out = StringIO()
+        show_in = "\n" + PHRASE + "\n\n"  # accept mainnet, the phrase, one account
+        with (
+            mock.patch.dict(os.environ, {"NETWORK": "mainnet"}),
+            mock.patch("sys.stdout", show_out),
+            mock.patch("sys.stderr", StringIO()),
+            mock.patch("sys.stdin", StringIO(show_in)),
+        ):
+            main(["cold", "show"])
+        self.assertIn(VECTORS["accounts"][0]["address"], show_out.getvalue())
+        self.assertNotIn(PHRASE, show_out.getvalue())
+
+        dest = VECTORS["accounts"][1]["address"]
+        sign_in = "\n" + PHRASE + "\n\n" + dest + "\n1.5\n\n0\n"
+        sign_out = StringIO()
+        with (
+            mock.patch.dict(os.environ, {"NETWORK": "mainnet"}),
+            mock.patch("sys.stdout", sign_out),
+            mock.patch("sys.stderr", StringIO()),
+            mock.patch("sys.stdin", StringIO(sign_in)),
+        ):
+            main(["cold", "sign"])
+            signed = json.loads(sign_out.getvalue())
+            self.assertEqual(signed["from_address"], VECTORS["accounts"][0]["address"])
+            self.assertEqual(signed["atoms"], 150_000_000)
+            self.assertNotIn(PHRASE, sign_out.getvalue())
+            self.assertTrue(verify_transfer(TransferTx.model_validate(signed)).ok)
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "tx.json"

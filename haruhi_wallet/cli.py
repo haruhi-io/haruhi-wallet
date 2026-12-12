@@ -136,68 +136,184 @@ def cmd_send(args: argparse.Namespace) -> None:
         print(json.dumps(resp.json(), indent=2))
 
 
-def _phrase(args: argparse.Namespace) -> str:
-    if args.phrase:
-        return args.phrase
-    return input("Seed phrase: ")
+def _ask(prompt: str) -> str:
+    """Prompt on stderr so a redirect of stdout keeps only the result."""
+    print(prompt, file=sys.stderr, end="", flush=True)
+    return input().strip()
 
 
-def _coin_atoms(coins: float | None, atoms: int) -> int:
-    if coins is not None:
-        return int(round(float(coins) * ATOMS_PER_COIN))
-    return int(atoms)
+def _ask_default(prompt: str, default: str) -> str:
+    raw = _ask(f"{prompt} [{default}]: ")
+    return raw or default
 
 
-def cmd_cold_new(args: argparse.Namespace) -> None:
-    from haruhi_wallet.bip39 import MnemonicError
-    from haruhi_wallet.cold import new_wallet
+def _ask_int(prompt: str, default: int | None = None, *, minimum: int = 0) -> int:
+    while True:
+        shown = prompt if default is None else f"{prompt} [{default}]"
+        raw = _ask(f"{shown}: ")
+        if not raw and default is not None:
+            return default
+        try:
+            value = int(raw)
+        except ValueError:
+            print("Enter a whole number.", file=sys.stderr)
+            continue
+        if value < minimum:
+            print(f"Enter a number >= {minimum}.", file=sys.stderr)
+            continue
+        return value
+
+
+def _ask_coins(prompt: str, default: str | None, *, allow_zero: bool) -> int:
+    while True:
+        if default is None:
+            raw = _ask(f"{prompt}: ")
+        else:
+            raw = _ask(f"{prompt} [{default}]: ") or default
+        try:
+            coins = float(raw)
+        except ValueError:
+            print("Enter an amount in coins, such as 1.5.", file=sys.stderr)
+            continue
+        atoms = int(round(coins * ATOMS_PER_COIN))
+        if atoms < 0 or (atoms == 0 and not allow_zero):
+            print("Enter an amount greater than 0.", file=sys.stderr)
+            continue
+        return atoms
+
+
+def _cold_network() -> None:
+    from haruhi_wallet.network import NETWORKS
+
+    default = os.getenv("NETWORK", "mainnet").strip().lower()
+    if default not in NETWORKS:
+        default = "mainnet"
+    while True:
+        name = _ask_default("Network: mainnet, testnet, or regtest", default)
+        if name in NETWORKS:
+            os.environ["NETWORK"] = name
+            return
+        print("Enter mainnet, testnet, or regtest.", file=sys.stderr)
+
+
+def _ask_phrase() -> str:
+    from haruhi_wallet.bip39 import MnemonicError, mnemonic_to_entropy, normalize
+
+    while True:
+        phrase = normalize(_ask("Seed phrase: "))
+        try:
+            mnemonic_to_entropy(phrase)
+        except MnemonicError as exc:
+            print(exc, file=sys.stderr)
+            continue
+        return phrase
+
+
+def _print_accounts(rows: list[dict]) -> None:
     from haruhi_wallet.network import current
 
+    print(f"Network: {current().name}\n")
+    for row in rows:
+        print(f"Account {row['account']}")
+        print(f"  {row['path']}")
+        print(f"  {row['address']}\n")
+
+
+def _cold_new() -> None:
+    from haruhi_wallet.bip39 import MnemonicError
+    from haruhi_wallet.cold import new_wallet
+
+    while True:
+        words = _ask_int("How many words: 12, 15, 18, 21, or 24", 24, minimum=12)
+        if words in (12, 15, 18, 21, 24):
+            break
+        print("Enter 12, 15, 18, 21, or 24.", file=sys.stderr)
+    accounts = _ask_int("How many accounts", 1, minimum=1)
     try:
-        paper = new_wallet(words=args.words, accounts=args.accounts)
+        paper = new_wallet(words=words, accounts=accounts)
     except (MnemonicError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
     print(
-        f"{_SEED_WARNING}\n\n"
-        f"Network: {current().name}. These addresses are only valid on that network.\n"
-        "Nothing was saved. Clear this terminal after you have written the words down.\n",
+        f"{_SEED_WARNING}\n\nNothing was saved. Clear this terminal after you have written the words down.\n",
         file=sys.stderr,
     )
-    print(json.dumps(paper, indent=2))
+    print(paper["mnemonic"] + "\n")
+    _print_accounts(paper["accounts"])
+    print("Run this command again and choose \"Check a seed phrase\" before you receive coins.")
 
 
-def cmd_cold_show(args: argparse.Namespace) -> None:
-    from haruhi_wallet.bip39 import MnemonicError
+def _cold_show() -> None:
     from haruhi_wallet.cold import show_accounts
 
-    try:
-        paper = show_accounts(_phrase(args), accounts=args.accounts)
-    except (MnemonicError, ValueError) as exc:
-        raise SystemExit(str(exc)) from exc
-    print(json.dumps(paper, indent=2))
+    phrase = _ask_phrase()
+    accounts = _ask_int("How many accounts", 1, minimum=1)
+    _print_accounts(show_accounts(phrase, accounts=accounts)["accounts"])
 
 
-def cmd_cold_sign(args: argparse.Namespace) -> None:
+def _cold_sign() -> None:
     from haruhi_wallet.address import AddressError
-    from haruhi_wallet.bip39 import MnemonicError
     from haruhi_wallet.cold import sign_transfer
 
-    if not is_valid_address(args.to):
-        raise SystemExit(f"invalid haruhi address: {args.to}")
+    phrase = _ask_phrase()
+    account = _ask_int("Account number", 0, minimum=0)
+    while True:
+        to_address = _ask("Destination address: ")
+        if is_valid_address(to_address):
+            break
+        print("That is not a Haruhi address on this network.", file=sys.stderr)
+    atoms = _ask_coins("Amount in coins", None, allow_zero=False)
+    fee_atoms = _ask_coins("Fee in coins", "0", allow_zero=True)
+    nonce = _ask_int("Nonce from an online computer", minimum=0)
     try:
         signed = sign_transfer(
-            mnemonic=_phrase(args),
-            account=args.account,
-            to_address=args.to,
-            atoms=_coin_atoms(args.coins, args.atoms),
-            nonce=args.nonce,
-            fee_atoms=_coin_atoms(args.fee_coins, args.fee_atoms),
-            created_at=args.created_at,
+            mnemonic=phrase,
+            account=account,
+            to_address=to_address,
+            atoms=atoms,
+            nonce=nonce,
+            fee_atoms=fee_atoms,
         )
-    except (MnemonicError, ValueError, AddressError) as exc:
+    except (ValueError, AddressError) as exc:
         raise SystemExit(str(exc)) from exc
     print(json.dumps(signed, indent=2))
     print("Signed. This JSON has no secret. Broadcast it from an online computer.", file=sys.stderr)
+
+
+def _cold_menu() -> None:
+    print(
+        "\n  1  New wallet\n  2  Check a seed phrase\n  3  Sign a transfer\n  q  Quit\n",
+        file=sys.stderr,
+    )
+    actions = {"1": _cold_new, "new": _cold_new, "2": _cold_show, "show": _cold_show, "check": _cold_show, "3": _cold_sign, "sign": _cold_sign}
+    while True:
+        choice = _ask("Choice: ").lower()
+        if choice in ("q", "quit"):
+            return
+        action = actions.get(choice)
+        if action:
+            action()
+            return
+        print("Enter 1, 2, 3, or q.", file=sys.stderr)
+
+
+def cmd_cold_menu(_args: argparse.Namespace) -> None:
+    _cold_network()
+    _cold_menu()
+
+
+def cmd_cold_new(_args: argparse.Namespace) -> None:
+    _cold_network()
+    _cold_new()
+
+
+def cmd_cold_show(_args: argparse.Namespace) -> None:
+    _cold_network()
+    _cold_show()
+
+
+def cmd_cold_sign(_args: argparse.Namespace) -> None:
+    _cold_network()
+    _cold_sign()
 
 
 def cmd_broadcast(args: argparse.Namespace) -> None:
@@ -295,30 +411,18 @@ def main(argv: list[str] | None = None) -> None:
 
     p_cold = sub.add_parser(
         "cold",
-        help="Offline cold storage: create, check, or sign without saving a wallet or using the network",
+        help="Offline cold storage. Asks what to do; writes no wallet and opens no connection",
     )
-    cold = p_cold.add_subparsers(dest="cold_cmd", required=True)
+    p_cold.set_defaults(func=cmd_cold_menu)
+    cold = p_cold.add_subparsers(dest="cold_cmd")
 
-    p_cold_new = cold.add_parser("new", help="Print a new seed phrase and its addresses. Writes nothing")
-    p_cold_new.add_argument("--words", type=int, default=24, help="12, 15, 18, 21, or 24 (default 24)")
-    p_cold_new.add_argument("--accounts", type=int, default=1, help="How many accounts to derive (default 1)")
+    p_cold_new = cold.add_parser("new", help="Ask a few questions, then print a new seed phrase and its addresses")
     p_cold_new.set_defaults(func=cmd_cold_new)
 
-    p_cold_show = cold.add_parser("show", help="Derive addresses from a seed phrase, to check a paper backup")
-    p_cold_show.add_argument("--phrase", help="Seed phrase (omit to type it at a prompt, keeping it out of shell history)")
-    p_cold_show.add_argument("--accounts", type=int, default=1, help="How many accounts to derive (default 1)")
+    p_cold_show = cold.add_parser("show", help="Ask for a seed phrase, then print the addresses it restores")
     p_cold_show.set_defaults(func=cmd_cold_show)
 
-    p_cold_sign = cold.add_parser("sign", help="Sign a transfer offline. Prints JSON and does not broadcast it")
-    p_cold_sign.add_argument("--phrase", help="Seed phrase (omit to type it at a prompt, keeping it out of shell history)")
-    p_cold_sign.add_argument("--account", type=int, default=0, help="Account index (default 0)")
-    p_cold_sign.add_argument("--to", required=True, help="Destination address")
-    p_cold_sign.add_argument("--nonce", type=int, required=True, help="Next nonce, looked up on an online computer")
-    p_cold_sign.add_argument("--coins", type=float, help="Amount in coins")
-    p_cold_sign.add_argument("--atoms", type=int, default=0, help="Amount in atoms (if --coins omitted)")
-    p_cold_sign.add_argument("--fee-coins", type=float, dest="fee_coins")
-    p_cold_sign.add_argument("--fee-atoms", type=int, default=0, dest="fee_atoms")
-    p_cold_sign.add_argument("--created-at", type=float, dest="created_at", help="Unix time to put in the transfer (default: now)")
+    p_cold_sign = cold.add_parser("sign", help="Ask for the transfer, then print signed JSON. Does not broadcast")
     p_cold_sign.set_defaults(func=cmd_cold_sign)
 
     p_bcast = sub.add_parser("broadcast", help="Check a signed transfer and send it to a node. Needs no wallet file")

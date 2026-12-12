@@ -21,7 +21,7 @@ The wallet is the `haruhi-wallet` command in [`haruhi_wallet/`](haruhi_wallet/):
 
 | Command | Use it for |
 |---|---|
-| `cold new`, `cold show`, `cold sign` | Cold storage on a machine that stays offline. Creates a seed phrase, checks a paper backup, and signs a transfer. Writes no wallet file and opens no network connection |
+| `cold` | Cold storage on a machine that stays offline. A short menu creates a seed phrase, checks a paper backup, or signs a transfer. It asks each question; there are no flags. It writes no wallet file and opens no network connection |
 | `broadcast` | Send that signed JSON from an online computer. Reads no wallet file |
 | `create`, `restore`, `send`, `balance`, `history` | Everyday use against a node. The wallet file holds the seed phrase in plaintext |
 
@@ -31,30 +31,28 @@ The wallet is the `haruhi-wallet` command in [`haruhi_wallet/`](haruhi_wallet/):
 ## Cold storage
 
 Use a computer that is offline (or will never connect). Install the package
-there once, from a copy you checked, before you disconnect it. Set
-`NETWORK=mainnet` (or `testnet`). The default is `regtest`, which makes
-`testhrh1…` addresses.
+there once, from a copy you checked, before you disconnect it.
 
 ```bash
 pip install .                      # Python 3.10+, cryptography 51+ (OpenSSL with ML-DSA)
-export NETWORK=mainnet
-haruhi-wallet cold new             # prints a 24-word phrase and account 0's address. Writes nothing
-haruhi-wallet cold show            # type the words back in; the addresses must match
+haruhi-wallet cold
 ```
 
-Write the words on paper. `cold new` and `cold show` do not save a wallet
-file. Clear the terminal after you have the words on paper.
+It asks which network, then offers three choices. Press Enter to accept a
+default.
 
-To spend, look up the address's next nonce on an online computer
-(`GET <node>/wallet/nonce/<address>`). On the offline computer:
+1. **New wallet.** Asks how many words (24) and how many accounts (1), then
+   prints the seed phrase and the addresses. Write the words on paper. Nothing
+   is saved.
+2. **Check a seed phrase.** Type the words back in. The addresses must match
+   the ones you wrote down. Only then receive coins at them.
+3. **Sign a transfer.** Asks for the words, the account, the destination, the
+   amount, the fee, and the nonce. Look the nonce up on an online computer
+   first (`GET <node>/wallet/nonce/<address>`). The command prints signed JSON
+   and does not broadcast it. The JSON contains no seed and no private key.
 
-```bash
-haruhi-wallet cold sign --to haruhi1… --coins 1.5 --fee-coins 0.00001 --nonce 0
-```
-
-Omit `--phrase` and type the words at the prompt, so they stay out of shell
-history. The command prints signed JSON and does not broadcast it. The JSON
-contains no seed and no private key. Carry it to an online computer:
+Clear the terminal after the words are on paper. Carry the JSON to an online
+computer:
 
 ```bash
 haruhi-wallet broadcast --file tx.json --chain http://<node>:8332
