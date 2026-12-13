@@ -27,7 +27,8 @@ class WalletTests(unittest.TestCase):
         # The chain keys balances by the string: an uppercase spelling would be a second account.
         _kp, addr = generate_keypair()
         self.assertFalse(is_valid_address(addr.upper()))
-        self.assertFalse(is_valid_address(addr[:-1] + addr[-1].upper()))
+        i = max(j for j, c in enumerate(addr) if c.isalpha())  # the last letter: a digit has no uppercase
+        self.assertFalse(is_valid_address(addr[:i] + addr[i].upper() + addr[i + 1:]))
 
     def test_rejects_garbage(self) -> None:
         self.assertFalse(is_valid_address("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"))
