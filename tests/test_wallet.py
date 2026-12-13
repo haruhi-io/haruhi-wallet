@@ -23,6 +23,12 @@ class WalletTests(unittest.TestCase):
         self.assertTrue(is_valid_address(addr))
         self.assertEqual(pubkey_to_address(kp.public_key_hex), addr)
 
+    def test_uppercase_spelling_is_refused(self) -> None:
+        # The chain keys balances by the string: an uppercase spelling would be a second account.
+        _kp, addr = generate_keypair()
+        self.assertFalse(is_valid_address(addr.upper()))
+        self.assertFalse(is_valid_address(addr[:-1] + addr[-1].upper()))
+
     def test_rejects_garbage(self) -> None:
         self.assertFalse(is_valid_address("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"))
         self.assertFalse(is_valid_address("haruhi1invalid"))
