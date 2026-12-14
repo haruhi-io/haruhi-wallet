@@ -74,8 +74,19 @@ haruhi-wallet send --to haruhi1… --coins 1.5 --fee-coins 0.00001 --chain http:
 ```
 
 The wallet file defaults to `~/.haruhi/wallet.json` (override with `--wallet` or
-`WALLET_PATH`). It holds the seed phrase **in plaintext**, so protect it, or keep
-your funds in cold storage instead.
+`WALLET_PATH`). It holds the seed phrase and keys, so encrypt it, or keep your
+funds in cold storage instead:
+
+```bash
+haruhi-wallet encrypt              # asks for a new passphrase (8+ characters), twice
+```
+
+After that every command asks for the passphrase, or reads it from the file
+named in `HARUHI_PASSPHRASE_FILE`. Run `encrypt` again to change it. On
+mainnet the wallet is always encrypted: `create` and `restore` ask for a
+passphrase first. Encryption is scrypt (N = 2^17, r = 8, p = 1), then
+AES-256-GCM. The passphrase protects the file only: the seed phrase still
+restores everything without it.
 
 ## Specification
 

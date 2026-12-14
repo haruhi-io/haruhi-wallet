@@ -345,6 +345,30 @@ def cmd_history(args: argparse.Namespace) -> None:
         print(json.dumps(resp.json(), indent=2))
 
 
+def cmd_encrypt(args: argparse.Namespace) -> None:
+    """Encrypt the wallet file with a passphrase, or change its passphrase.
+
+    The current passphrase (if it is already encrypted) comes from
+    HARUHI_PASSPHRASE_FILE or a prompt; the new one from --new-passphrase-file
+    or a prompt."""
+    from haruhi_wallet import keyfile
+
+    path = Path(args.wallet or os.getenv("WALLET_PATH") or DEFAULT_WALLET_PATH)
+    if not path.exists():
+        raise SystemExit(f"{path} does not exist")
+    content, _ = keyfile.read_json(path)
+    if args.new_passphrase_file:
+        new = Path(args.new_passphrase_file).read_text(encoding="utf-8").rstrip("\r\n")
+    else:
+        new = keyfile.prompt_passphrase(f"{path} (new)", confirm=True)
+        if new is None:
+            raise SystemExit("no terminal to type a passphrase in: use --new-passphrase-file")
+    content.pop("warning", None)
+    keyfile.write_json(path, content, keyfile.Sealer(new))
+    print(f"{path} is encrypted. Each command asks for the passphrase "
+          f"(or reads it from the file named in {keyfile.ENV_FILE}).")
+
+
 def _add_wallet_path(p: argparse.ArgumentParser) -> None:
     p.add_argument("--wallet", help="Path to wallet.json")
 
@@ -408,6 +432,11 @@ def main(argv: list[str] | None = None) -> None:
     p_hist.add_argument("--chain")
     p_hist.add_argument("--limit", type=int, default=20)
     p_hist.set_defaults(func=cmd_history)
+
+    p_enc = sub.add_parser("encrypt", help="Encrypt the wallet file with a passphrase (or change it)")
+    _add_wallet_path(p_enc)
+    p_enc.add_argument("--new-passphrase-file", help="Read the new passphrase from this file instead of a prompt")
+    p_enc.set_defaults(func=cmd_encrypt)
 
     p_cold = sub.add_parser(
         "cold",
