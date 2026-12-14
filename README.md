@@ -99,7 +99,7 @@ restores everything without it.
 | Address | bech32m ([BIP-350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki)) with version 1. The program is the 32 bytes of SHA-256(public key). |
 | Address prefix | `haruhi` on mainnet (`haruhi1p…`), `testhrh` on testnet and regtest ([SLIP-0173](https://github.com/satoshilabs/slips/blob/master/slip-0173.md)) |
 | Amounts | 1 HRH = 100,000,000 atoms |
-| Signing payload | The canonical JSON (sorted keys, separators `,` `:`) of `atoms, created_at, fee_atoms, from_address, nonce, public_key_hex, to_address` |
+| Signing payload | The canonical JSON (sorted keys, separators `,` `:`) of `atoms, created_at, fee_atoms, from_address, nonce, public_key_hex, to_address`, plus `memo` only when the transfer has one (up to 64 printable ASCII characters, `send --memo`) |
 | Transfer signature | Both halves (ML-DSA-65 hedged, with an empty context) sign `haruhi-sig-v1\|` ‖ SHA-256(public key) ‖ signing payload, where the public key is the whole 1,984 bytes |
 | Transaction id | SHA-256(signing payload ‖ signature), hex |
 

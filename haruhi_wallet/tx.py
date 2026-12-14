@@ -23,6 +23,10 @@ class TransferTx(BaseModel):
     public_key_hex: str
     signature_hex: str = ""
     created_at: float = Field(default_factory=time.time)
+    # Free text the receiver reads, e.g. an exchange's deposit tag. Up to
+    # MAX_MEMO_CHARS printable ASCII characters; signed only when set, so a
+    # transfer without one has the same message as before memos existed.
+    memo: str = ""
 
     def signing_payload(self) -> bytes:
         """Canonical JSON of the transfer. This is the message; SHA-256 and the signatures are OpenSSL."""
@@ -35,6 +39,8 @@ class TransferTx(BaseModel):
             "public_key_hex": self.public_key_hex,
             "created_at": self.created_at,
         }
+        if self.memo:
+            body["memo"] = self.memo
         return json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
 
     def compute_txid(self) -> str:
@@ -56,6 +62,7 @@ def build_signed_transfer(
     nonce: int,
     fee_atoms: int = 0,
     created_at: float | None = None,
+    memo: str = "",
 ) -> TransferTx:
     if atoms <= 0:
         raise ValueError("atoms must be positive")
@@ -76,11 +83,28 @@ def build_signed_transfer(
     }
     if created_at is not None:
         fields["created_at"] = created_at
+    bad = _check_memo(memo)
+    if bad:
+        raise ValueError(bad)
+    if memo:
+        fields["memo"] = memo
     tx = TransferTx(**fields)
     sig = sign_message(keypair, tx.signing_payload())
     tx.signature_hex = sig.hex()
     tx.txid = tx.compute_txid()
     return tx
+
+
+MAX_MEMO_CHARS = 64
+
+
+def _check_memo(value: str) -> str:
+    """'' if `value` is a valid memo (empty, or up to 64 printable ASCII characters), else the error."""
+    if len(value) > MAX_MEMO_CHARS:
+        return f"memo is at most {MAX_MEMO_CHARS} characters"
+    if any(not (0x20 <= ord(c) <= 0x7E) for c in value):
+        return "memo must be printable ASCII (no control or non-ASCII characters)"
+    return ""
 
 
 def verify_transfer(tx: TransferTx) -> TxValidationResult:
@@ -92,6 +116,9 @@ def verify_transfer(tx: TransferTx) -> TxValidationResult:
         return TxValidationResult(False, "negative fee")
     if tx.from_address == tx.to_address:
         return TxValidationResult(False, "self-transfer forbidden")
+    bad = _check_memo(tx.memo)
+    if bad:
+        return TxValidationResult(False, bad)
     try:
         expected = address_payload(tx.from_address)
     except AddressError as exc:

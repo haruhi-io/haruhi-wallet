@@ -30,7 +30,7 @@ class ColdTests(unittest.TestCase):
         self.assertEqual(len(paper["mnemonic"].split()), 24)
         self.assertEqual(len(paper["accounts"]), 2)
         blob = json.dumps(paper)
-        self.assertNotIn("private", blob)
+        self.assertNotIn("private_key", blob)  # not "private": that is also a BIP-39 word
         for row in paper["accounts"]:
             self.assertTrue(row["address"].startswith("haruhi1p"))
 

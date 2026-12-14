@@ -129,6 +129,7 @@ def cmd_send(args: argparse.Namespace) -> None:
             atoms=atoms,
             nonce=nonce,
             fee_atoms=fee_atoms,
+            memo=args.memo or "",
         )
         resp = client.post(f"{chain}/tx/send", json=tx.model_dump())
         if resp.status_code >= 400:
@@ -423,6 +424,8 @@ def main(argv: list[str] | None = None) -> None:
     p_send.add_argument("--fee-coins", type=float, dest="fee_coins")
     p_send.add_argument("--fee-atoms", type=int, default=0, dest="fee_atoms")
     p_send.add_argument("--chain", help="Chain node base URL")
+    p_send.add_argument("--memo", help="Up to 64 printable ASCII characters the receiver sees "
+                        "(e.g. an exchange's deposit tag). Public on chain")
     p_send.set_defaults(func=cmd_send)
 
     p_hist = sub.add_parser("history", help="Show transfer history")

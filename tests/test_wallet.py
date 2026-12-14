@@ -141,3 +141,36 @@ class WalletTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class MemoTests(unittest.TestCase):
+    def setUp(self) -> None:
+        import tempfile
+
+        from haruhi_wallet.store import WalletStore
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        store = WalletStore(Path(self.tmp.name) / "w.json", prompt=False)
+        self.a, self.b = store.create("a"), store.create("b")
+        self.kp = store.keypair("a")
+
+    def _tx(self, memo: str = ""):
+        from haruhi_wallet.tx import build_signed_transfer
+
+        return build_signed_transfer(keypair=self.kp, from_address=self.a.address, to_address=self.b.address,
+                                     atoms=5, nonce=0, fee_atoms=1000, created_at=1.0, memo=memo)
+
+    def test_memo_is_signed_only_when_set(self) -> None:
+        from haruhi_wallet.tx import verify_transfer
+
+        plain, tagged = self._tx(), self._tx("deposit 4471")
+        self.assertNotIn(b"memo", plain.signing_payload())
+        self.assertIn(b'"memo":"deposit 4471"', tagged.signing_payload())
+        self.assertTrue(verify_transfer(tagged).ok)
+        tagged.memo = "deposit 9999"
+        self.assertFalse(verify_transfer(tagged).ok)
+
+    def test_bad_memo_refused(self) -> None:
+        for memo in ("x" * 65, "tab\there", "café"):
+            with self.assertRaises(ValueError):
+                self._tx(memo)
