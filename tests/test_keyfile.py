@@ -4,13 +4,30 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from haruhi_wallet import keyfile
+from haruhi_wallet import keyfile, private_file
 from haruhi_wallet.store import WalletStore
+
+
+def assert_owner_only(test: unittest.TestCase, path: Path) -> None:
+    """Only the owner can read path: mode 0600, or on Windows an access list of just this user and SYSTEM."""
+    if sys.platform != "win32":
+        test.assertEqual(oct(path.stat().st_mode & 0o777), "0o600")
+        return
+    sddl = subprocess.run(
+        ["powershell", "-NoProfile", "-Command", f"(Get-Acl -LiteralPath '{path}').Sddl"],
+        capture_output=True, text=True, check=True).stdout.strip()
+    sid = private_file.current_user_sid()
+    flags, aces = re.fullmatch(r".*D:([A-Z]*)((?:\([^)]*\))*)", sddl).groups()
+    test.assertIn("P", flags, sddl)  # protected: nothing inherited from the folder
+    test.assertEqual(sorted(re.findall(r"\(([^)]*)\)", aces)), sorted([f"A;;FA;;;{sid}", "A;;FA;;;SY"]), sddl)
 
 FAST = mock.patch.object(keyfile, "SCRYPT_N", 2**14)  # tests only: the minimum the reader accepts
 
@@ -34,6 +51,16 @@ class KeyfileTests(unittest.TestCase):
     def _with_pass(self, path: Path | None = None):
         return mock.patch.dict(os.environ, {keyfile.ENV_FILE: str(path or self.pw)})
 
+    def test_private_file_locks_down_an_existing_readable_file(self) -> None:
+        f = self.dir / "token"
+        f.write_text("old")
+        if sys.platform != "win32":
+            os.chmod(f, 0o644)
+        with os.fdopen(private_file.create(f), "w") as fh:
+            fh.write("secret")
+        self.assertEqual(f.read_text(), "secret")
+        assert_owner_only(self, f)
+
     def test_wallet_sealed_with_passphrase_and_reopens(self) -> None:
         w = self.dir / "w.json"
         with self._with_pass():
@@ -49,6 +76,21 @@ class KeyfileTests(unittest.TestCase):
             again = WalletStore(w, prompt=False)
         self.assertEqual(again.keypair("miner").private_key_hex, acct.private_key_hex)
         self.assertEqual(again.mnemonic, store.mnemonic)
+
+    def test_passphrase_and_content_given_directly(self) -> None:
+        # A page that took the passphrase, or was handed the file's JSON, opens it without a prompt or a file.
+        w = self.dir / "w.json"
+        with self._with_pass():
+            acct = WalletStore(w, prompt=False).create("a")
+        self.assertEqual(WalletStore(w, prompt=False, passphrase="correct horse battery").accounts[0].address,
+                         acct.address)
+        raw = json.loads(w.read_text())
+        elsewhere = self.dir / "picked-in-a-browser.json"  # names the file; nothing is read from it
+        store = WalletStore(elsewhere, prompt=False, passphrase="correct horse battery", content=raw)
+        self.assertEqual(store.accounts[0].address, acct.address)
+        self.assertFalse(elsewhere.exists())
+        with self.assertRaisesRegex(keyfile.KeyfileError, "wrong passphrase"):
+            WalletStore(w, prompt=False, passphrase="not the passphrase")
 
     def test_sealed_wallet_needs_the_passphrase(self) -> None:
         w = self.dir / "w.json"

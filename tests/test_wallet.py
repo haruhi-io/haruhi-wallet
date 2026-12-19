@@ -154,11 +154,28 @@ class MemoTests(unittest.TestCase):
         self.a, self.b = store.create("a"), store.create("b")
         self.kp = store.keypair("a")
 
-    def _tx(self, memo: str = ""):
+    def _tx(self, memo: str = "", job_commitment: str = ""):
         from haruhi_wallet.tx import build_signed_transfer
 
         return build_signed_transfer(keypair=self.kp, from_address=self.a.address, to_address=self.b.address,
-                                     atoms=5, nonce=0, fee_atoms=1000, created_at=1.0, memo=memo)
+                                     atoms=5, nonce=0, fee_atoms=1000, created_at=1.0, memo=memo,
+                                     job_commitment=job_commitment)
+
+    def test_job_commitment_is_signed_only_when_set(self) -> None:
+        from haruhi_wallet.tx import verify_transfer
+
+        c = hashlib.sha256(b"job").hexdigest()
+        plain, paid = self._tx(), self._tx(job_commitment=c)
+        self.assertNotIn(b"job_commitment", plain.signing_payload())
+        self.assertIn(f'"job_commitment":"{c}"'.encode(), paid.signing_payload())
+        self.assertTrue(verify_transfer(paid).ok)
+        paid.job_commitment = hashlib.sha256(b"another job").hexdigest()
+        self.assertFalse(verify_transfer(paid).ok)
+
+    def test_bad_job_commitment_refused(self) -> None:
+        for c in ("ab" * 31, "AB" * 32, "zz" * 32):
+            with self.assertRaises(ValueError):
+                self._tx(job_commitment=c)
 
     def test_memo_is_signed_only_when_set(self) -> None:
         from haruhi_wallet.tx import verify_transfer

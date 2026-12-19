@@ -23,9 +23,14 @@ class TransferTx(BaseModel):
     public_key_hex: str
     signature_hex: str = ""
     created_at: float = Field(default_factory=time.time)
+    # Set when the user pays a miner for one job directly (self-pay). The chain
+    # then accepts this transfer only as the payment of the job with this
+    # commitment, in the same block, never on its own. Signed only when set,
+    # so a transfer without one has the same message as before it existed.
+    job_commitment: str = ""
     # Free text the receiver reads, e.g. an exchange's deposit tag. Up to
-    # MAX_MEMO_CHARS printable ASCII characters; signed only when set, so a
-    # transfer without one has the same message as before memos existed.
+    # MAX_MEMO_CHARS printable ASCII characters; signed only when set, like
+    # job_commitment.
     memo: str = ""
 
     def signing_payload(self) -> bytes:
@@ -39,6 +44,8 @@ class TransferTx(BaseModel):
             "public_key_hex": self.public_key_hex,
             "created_at": self.created_at,
         }
+        if self.job_commitment:
+            body["job_commitment"] = self.job_commitment
         if self.memo:
             body["memo"] = self.memo
         return json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
@@ -62,6 +69,7 @@ def build_signed_transfer(
     nonce: int,
     fee_atoms: int = 0,
     created_at: float | None = None,
+    job_commitment: str = "",
     memo: str = "",
 ) -> TransferTx:
     if atoms <= 0:
@@ -83,9 +91,11 @@ def build_signed_transfer(
     }
     if created_at is not None:
         fields["created_at"] = created_at
-    bad = _check_memo(memo)
+    bad = _check_job_commitment(job_commitment) or _check_memo(memo)
     if bad:
         raise ValueError(bad)
+    if job_commitment:
+        fields["job_commitment"] = job_commitment
     if memo:
         fields["memo"] = memo
     tx = TransferTx(**fields)
@@ -93,6 +103,15 @@ def build_signed_transfer(
     tx.signature_hex = sig.hex()
     tx.txid = tx.compute_txid()
     return tx
+
+
+def _check_job_commitment(value: str) -> str:
+    """'' if `value` is empty or a SHA-256 hex digest, else the error."""
+    if not value:
+        return ""
+    if len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+        return "job_commitment must be 64 lowercase hex characters"
+    return ""
 
 
 MAX_MEMO_CHARS = 64
@@ -116,7 +135,7 @@ def verify_transfer(tx: TransferTx) -> TxValidationResult:
         return TxValidationResult(False, "negative fee")
     if tx.from_address == tx.to_address:
         return TxValidationResult(False, "self-transfer forbidden")
-    bad = _check_memo(tx.memo)
+    bad = _check_job_commitment(tx.job_commitment) or _check_memo(tx.memo)
     if bad:
         return TxValidationResult(False, bad)
     try:

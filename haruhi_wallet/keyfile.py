@@ -33,7 +33,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
-from haruhi_wallet import network
+from haruhi_wallet import network, private_file
 
 ENV_FILE = "HARUHI_PASSPHRASE_FILE"
 FORMAT = 1
@@ -141,24 +141,32 @@ def sealer_for(path: Path, *, sealed_on_disk: bool, prompt: bool) -> Sealer | No
     return Sealer(pw)
 
 
-def read_json(path: Path, *, prompt: bool = True) -> tuple[dict, Sealer | None]:
-    """Read a key file, sealed or not. Returns (content, sealer to write it back with)."""
-    raw = json.loads(path.read_text(encoding="utf-8"))
+def read_json(path: Path, *, prompt: bool = True, passphrase: str | None = None,
+              raw: dict | None = None) -> tuple[dict, Sealer | None]:
+    """Read a key file, sealed or not. Returns (content, sealer to write it back with).
+    `passphrase`: opens a sealed file without asking (a page that took it).
+    `raw`: the file's JSON already in hand (uploaded); `path` then only names it."""
+    if raw is None:
+        raw = json.loads(path.read_text(encoding="utf-8"))
     sealed = is_sealed(raw)
-    sealer = sealer_for(path, sealed_on_disk=sealed, prompt=prompt)
+    if sealed and passphrase:
+        sealer: Sealer | None = Sealer(passphrase)
+    else:
+        sealer = sealer_for(path, sealed_on_disk=sealed, prompt=prompt)
     return (sealer.open(raw) if sealed else raw), sealer
 
 
 def write_json(path: Path, content: dict, sealer: Sealer | None) -> None:
     """Write a key file: sealed when there is a sealer, else plaintext (testnet only).
 
-    Written to a temporary file first and renamed, with owner-only permissions."""
+    Written to a temporary file first and renamed, with owner-only permissions
+    (an explicit access list on Windows, which ignores the mode)."""
     if sealer is None and network.current().name == "mainnet":
         raise KeyfileError(f"mainnet keys must be encrypted: set {ENV_FILE} or run in a terminal")
     body = sealer.seal(content) if sealer else content
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    fd = private_file.create(tmp)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(json.dumps(body, indent=2) + "\n")
     os.replace(tmp, path)

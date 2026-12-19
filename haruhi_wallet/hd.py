@@ -4,7 +4,7 @@ SLIP-0010 (the hardened-only form of BIP-32, with its "ed25519 seed" master
 key) turns the seed and a path into 32 bytes. Every step is hardened, so the
 whole tree is built from HMAC-SHA512 alone, which a quantum computer does not
 break. Haruhi accounts use the BIP-44 layout m/44'/<coin_type>'/<account>'
-(one key per account), with coin_type from haruhi_network.py: 1031 on mainnet,
+(one key per account), with coin_type from haruhi_wallet.network: 1031 on mainnet,
 1 on testnet and regtest.
 
 The account's key seed (its private key) is those 32 bytes. keys.py makes

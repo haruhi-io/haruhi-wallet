@@ -53,8 +53,8 @@ def pubkey_to_address(public_key_hex: str) -> str:
 
 def _decode(address: str) -> bytes | None:
     # Lowercase only. Bech32m also allows an all-uppercase spelling of the same
-    # address, but the chain keys balances by the string, so a second spelling
-    # would be a second account that no wallet shows.
+    # address, but balances, nonces and HTLC records are keyed by the string, so a
+    # second spelling would be a second account that no wallet shows.
     if not isinstance(address, str) or address != address.lower():
         return None
     decoded = decode_segwit_style(hrp(), address)

@@ -1,6 +1,7 @@
 """Signing keys: Ed25519 and ML-DSA-65 together (a hybrid).
 
-Every Haruhi key is this pair. A signature is one Ed25519 signature followed by one ML-DSA-65 signature
+Every Haruhi key is this pair: wallet keys and node identity keys alike. A
+signature is one Ed25519 signature followed by one ML-DSA-65 signature
 (FIPS 204, the lattice scheme once called Dilithium3), and it is valid only
 if both are. Forging one therefore takes breaking both schemes:
 
