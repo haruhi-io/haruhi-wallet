@@ -7,6 +7,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 import httpx
 
@@ -99,6 +100,18 @@ def cmd_validate(args: argparse.Namespace) -> None:
     raise SystemExit(0 if ok else 1)
 
 
+def chain_fee_atoms(client: Any, chain: str) -> int:
+    """The burned fee that is enough for any transfer, asked of the node. The
+    old fixed fee when it can't say: a transfer that pays too little is refused."""
+    try:
+        r = client.get(f"{chain}/work/pending")
+        r.raise_for_status()
+        body = r.json()
+        return int(body.get("transfer_fee_atoms") or body.get("min_tx_fee_atoms") or 1000)
+    except Exception:  # noqa: BLE001
+        return 1000
+
+
 def cmd_send(args: argparse.Namespace) -> None:
     from haruhi_wallet.keys import Keypair
     from haruhi_wallet.tx import build_signed_transfer
@@ -115,9 +128,11 @@ def cmd_send(args: argparse.Namespace) -> None:
 
     chain = (args.chain or os.getenv("CHAIN_URL", "http://127.0.0.1:8332")).rstrip("/")
     atoms = int(round(float(args.coins) * ATOMS_PER_COIN)) if args.coins is not None else int(args.atoms)
-    fee_atoms = int(round(float(args.fee_coins) * ATOMS_PER_COIN)) if args.fee_coins is not None else int(args.fee_atoms)
+    fee_atoms = int(round(float(args.fee_coins) * ATOMS_PER_COIN)) if args.fee_coins is not None else args.fee_atoms
 
     with httpx.Client(timeout=10.0) as client:
+        if fee_atoms is None:
+            fee_atoms = chain_fee_atoms(client, chain)
         nonce_resp = client.get(f"{chain}/wallet/nonce/{acct.address}")
         nonce_resp.raise_for_status()
         nonce = int(nonce_resp.json()["nonce"])
@@ -263,7 +278,7 @@ def _cold_sign() -> None:
             break
         print("That is not a Haruhi address on this network.", file=sys.stderr)
     atoms = _ask_coins("Amount in coins", None, allow_zero=False)
-    fee_atoms = _ask_coins("Fee in coins", "0", allow_zero=True)
+    fee_atoms = _ask_coins("Fee in coins", "0.012", allow_zero=True)  # enough for any transfer; the chain refuses less
     nonce = _ask_int("Nonce from an online computer", minimum=0)
     try:
         signed = sign_transfer(
@@ -421,8 +436,8 @@ def main(argv: list[str] | None = None) -> None:
     p_send.add_argument("--to", required=True, help="Destination address (haruhi1… on mainnet, testhrh1… on testnet) or local label")
     p_send.add_argument("--coins", type=float, help="Amount in coins")
     p_send.add_argument("--atoms", type=int, default=0, help="Amount in atoms (if --coins omitted)")
-    p_send.add_argument("--fee-coins", type=float, dest="fee_coins")
-    p_send.add_argument("--fee-atoms", type=int, default=0, dest="fee_atoms")
+    p_send.add_argument("--fee-coins", type=float, dest="fee_coins", help="Burned fee (default: what the chain asks)")
+    p_send.add_argument("--fee-atoms", type=int, default=None, dest="fee_atoms")
     p_send.add_argument("--chain", help="Chain node base URL")
     p_send.add_argument("--memo", help="Up to 64 printable ASCII characters the receiver sees "
                         "(e.g. an exchange's deposit tag). Public on chain")

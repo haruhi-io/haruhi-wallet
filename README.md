@@ -47,7 +47,7 @@ default.
 2. **Check a seed phrase.** Type the words back in. The addresses must match
    the ones you wrote down. Only then receive coins at them.
 3. **Sign a transfer.** Asks for the words, the account, the destination, the
-   amount, the fee, and the nonce. Look the nonce up on an online computer
+   amount, the fee (the default is enough for any transfer), and the nonce. Look the nonce up on an online computer
    first (`GET <node>/wallet/nonce/<address>`). The command prints signed JSON
    and does not broadcast it. The JSON contains no seed and no private key.
 
@@ -70,7 +70,7 @@ haruhi-wallet create               # prints the seed phrase once, on stderr
 haruhi-wallet restore              # prompts for a seed phrase
 haruhi-wallet list
 haruhi-wallet balance --chain http://<node>:8332
-haruhi-wallet send --to haruhi1… --coins 1.5 --fee-coins 0.00001 --chain http://<node>:8332
+haruhi-wallet send --to haruhi1… --coins 1.5 --chain http://<node>:8332
 ```
 
 The wallet file defaults to `~/.haruhi/wallet.json` (override with `--wallet` or

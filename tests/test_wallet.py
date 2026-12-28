@@ -139,6 +139,29 @@ class WalletTests(unittest.TestCase):
         self.assertEqual(got, (1, bytes.fromhex("79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798")))
 
 
+class ChainFeeTests(unittest.TestCase):
+    """`send` pays what the node asks unless told otherwise."""
+
+    def fee(self, body=None):
+        import httpx
+
+        from haruhi_wallet.cli import chain_fee_atoms
+
+        def answer(request):
+            self.assertEqual(request.url.path, "/work/pending")
+            return httpx.Response(200, json=body) if body is not None else httpx.Response(503)
+
+        with httpx.Client(transport=httpx.MockTransport(answer)) as client:
+            return chain_fee_atoms(client, "http://node")
+
+    def test_it_asks_the_node(self) -> None:
+        self.assertEqual(self.fee({"transfer_fee_atoms": 1_200_000, "min_tx_fee_atoms": 1000}), 1_200_000)
+        self.assertEqual(self.fee({"min_tx_fee_atoms": 1000}), 1000)
+
+    def test_a_node_that_cannot_say(self) -> None:
+        self.assertEqual(self.fee(), 1000)
+
+
 if __name__ == "__main__":
     unittest.main()
 
